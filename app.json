@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "HL Voice Detector",
+    "slug": "hl-voice-detector",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#000d13",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#000d13"
+    },
+    "android": {
+      "package": "com.hlforensics.voicedetector",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive_icon.png",
+        "backgroundColor": "#000d13"
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Cần micro để thu âm và nhận diện giọng người thật / AI"
+        }
+      ]
+    ]
+  }
+}
