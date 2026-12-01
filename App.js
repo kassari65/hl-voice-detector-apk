@@ -78,6 +78,108 @@ function formatDuration(ms) {
   return `${mins}:${secs}`;
 }
 
+function inferAudioExt(rawName, uri, mimeType) {
+  const fromName = String(rawName || '').trim().match(/\.([a-zA-Z0-9]{2,5})$/);
+  if (fromName) return fromName[1].toLowerCase();
+  const cleanUri = String(uri || '').split(/[?#]/)[0];
+  const fromUri = cleanUri.match(/\.([a-zA-Z0-9]{2,5})$/);
+  if (fromUri) return fromUri[1].toLowerCase();
+  const mime = String(mimeType || '').toLowerCase();
+  if (mime.includes('wav')) return 'wav';
+  if (mime.includes('mpeg') || mime.includes('mp3')) return 'mp3';
+  if (mime.includes('ogg') || mime.includes('opus')) return 'ogg';
+  if (mime.includes('flac')) return 'flac';
+  if (mime.includes('aac')) return 'aac';
+  if (mime.includes('webm')) return 'webm';
+  return 'm4a';
+}
+
+function sanitizeAudioFilename(rawName, uri, mimeType) {
+  const ext = inferAudioExt(rawName, uri, mimeType);
+  const stem = String(rawName || '')
+    .trim()
+    .replace(/\.[^.]+$/, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48);
+  return `${stem || 'audio'}.${ext}`;
+}
+
+function readFileBytesViaXhr(uri) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.onload = () => {
+      const blob = xhr.response;
+      if (!blob) {
+        reject(new Error('Không đọc được dữ liệu file âm thanh từ thiết bị.'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const buf = reader.result;
+          if (buf instanceof ArrayBuffer) {
+            resolve(new Uint8Array(buf));
+          } else {
+            reject(new Error('Dữ liệu âm thanh đọc về không hợp lệ.'));
+          }
+        } finally {
+          if (typeof blob.close === 'function') blob.close();
+        }
+      };
+      reader.onerror = () => {
+        if (typeof blob.close === 'function') blob.close();
+        reject(new Error('Không thể giải mã nội dung file âm thanh.'));
+      };
+      reader.readAsArrayBuffer(blob);
+    };
+    xhr.onerror = () => reject(new Error('Lỗi đọc file âm thanh từ thiết bị.'));
+    xhr.responseType = 'blob';
+    xhr.open('GET', uri, true);
+    xhr.send(null);
+  });
+}
+
+async function createUploadFilePart(uri, name, type) {
+  const rawUri = String(uri || '').trim();
+  if (!rawUri) {
+    throw new Error('Đường dẫn file âm thanh không hợp lệ.');
+  }
+  const normalizedUri = rawUri.startsWith('/') ? `file://${rawUri}` : rawUri;
+  const safeName = sanitizeAudioFilename(name, normalizedUri, type);
+  const safeType = type || 'audio/mp4';
+
+  let bytes = null;
+
+  // Nhánh chính: đọc trực tiếp byte file:// qua Expo Fetch (tốc độ cao, không qua base64)
+  if (normalizedUri.startsWith('file://')) {
+    try {
+      const localRes = await fetch(normalizedUri);
+      if (localRes.ok) {
+        bytes = new Uint8Array(await localRes.arrayBuffer());
+      }
+    } catch {
+      // Tự động rơi xuống nhánh dự phòng XHR bên dưới
+    }
+  }
+
+  // Nhánh dự phòng: hỗ trợ cả content:// và đường dẫn có ký tự đặc biệt trên Android
+  if (!bytes) {
+    bytes = await readFileBytesViaXhr(normalizedUri);
+  }
+
+  if (!bytes || bytes.byteLength === 0) {
+    throw new Error('File âm thanh bị rỗng (0 bytes). Hãy thử thu âm hoặc chọn file khác.');
+  }
+
+  // Expo SDK 58 WinterCG fetch yêu cầu FormDataPart là Blob hoặc object triển khai .bytes()
+  return {
+    name: safeName,
+    type: safeType,
+    bytes: async () => bytes,
+  };
+}
+
 function ShazamRippleRings({ active, analyzing, levelAnim }) {
   const ringAnims = useRef(WAVE_CONFIGS.map(() => new Animated.Value(0))).current;
 
@@ -335,10 +437,10 @@ export default function App() {
     return completeData;
   }
 
-  async function uploadViaGradio(cleanUrl, uri, name, type) {
+  async function uploadViaGradio(cleanUrl, filePart) {
     // Bước 1: Upload file âm thanh lên Gradio 5
     const upForm = new FormData();
-    upForm.append('files', { uri, name, type });
+    upForm.append('files', filePart);
     const upRes = await fetch(`${cleanUrl}/gradio_api/upload`, {
       method: 'POST',
       body: upForm,
@@ -364,8 +466,8 @@ export default function App() {
         data: [
           {
             path: serverPath,
-            orig_name: name,
-            mime_type: type,
+            orig_name: filePart.name,
+            mime_type: filePart.type,
             meta: { _type: 'gradio.FileData' },
           },
         ],
@@ -402,11 +504,13 @@ export default function App() {
     setError(null);
 
     try {
+      const filePart = await createUploadFilePart(uri, name, type);
+
       // Ưu tiên gọi Gradio 5 API (Hugging Face ZeroGPU), tự động dự phòng FastAPI /predict nếu chạy local
-      let data = await uploadViaGradio(cleanUrl, uri, name, type);
+      let data = await uploadViaGradio(cleanUrl, filePart);
       if (data === null) {
         const form = new FormData();
-        form.append('file', { uri, name, type });
+        form.append('file', filePart);
         const res = await fetch(`${cleanUrl}/predict`, {
           method: 'POST',
           body: form,
