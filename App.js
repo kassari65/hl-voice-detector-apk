@@ -28,13 +28,22 @@ const API_URL = 'https://uwscarlett-hl-voice-detector.hf.space';
 
 const HL_LOGO = require('./assets/logo_hl_master.png');
 
-const WAVE_CONFIGS = [
-  { radius: 116, baseOpacity: 0.65, borderWidth: 2.5, delay: 0 },
-  { radius: 132, baseOpacity: 0.48, borderWidth: 2.2, delay: 320 },
-  { radius: 150, baseOpacity: 0.32, borderWidth: 1.8, delay: 640 },
-  { radius: 172, baseOpacity: 0.20, borderWidth: 1.5, delay: 960 },
-  { radius: 198, baseOpacity: 0.10, borderWidth: 1.2, delay: 1280 },
-  { radius: 228, baseOpacity: 0.04, borderWidth: 1.0, delay: 1600 },
+const STAGE_SIZE = 368;
+const STAGE_CENTER = STAGE_SIZE / 2; // 184
+const BTN_SIZE = 164;
+const BTN_RADIUS = BTN_SIZE / 2; // 82
+
+// 3 tầng đĩa tròn bán trong suốt đồng tâm chuẩn Shazam (vẽ từ ngoài vào trong)
+const HALO_DISCS = [
+  { radius: 180, alpha: 0.12, idleAlpha: 0.035, delay: 340, pulseMax: 1.05, voiceBoost: 0.11 },
+  { radius: 146, alpha: 0.20, idleAlpha: 0.055, delay: 170, pulseMax: 1.06, voiceBoost: 0.09 },
+  { radius: 112, alpha: 0.28, idleAlpha: 0.075, delay: 0,   pulseMax: 1.07, voiceBoost: 0.07 },
+];
+
+// 2 vòng sóng mảnh lan tỏa rộng ra sát viền màn hình giống Shazam
+const OUTER_WAVES = [
+  { baseRadius: 108, delay: 0, duration: 2400 },
+  { baseRadius: 108, delay: 1200, duration: 2400 },
 ];
 
 const LABEL_META = {
@@ -180,30 +189,64 @@ async function createUploadFilePart(uri, name, type) {
   };
 }
 
-function ShazamRippleRings({ active, analyzing, levelAnim }) {
-  const ringAnims = useRef(WAVE_CONFIGS.map(() => new Animated.Value(0))).current;
+const ShazamHaloLayers = React.memo(function ShazamHaloLayers({ active, analyzing, levelAnim }) {
+  const discAnims = useRef(HALO_DISCS.map(() => new Animated.Value(0))).current;
+  const waveAnims = useRef(OUTER_WAVES.map(() => new Animated.Value(0))).current;
+
+  const discScales = useMemo(
+    () =>
+      HALO_DISCS.map((cfg, idx) => {
+        const pulseScale = discAnims[idx].interpolate({
+          inputRange: [0, 1],
+          outputRange: [1.0, cfg.pulseMax],
+        });
+        const voiceScale = levelAnim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [1.0, 1 + cfg.voiceBoost],
+        });
+        return Animated.multiply(pulseScale, voiceScale);
+      }),
+    [discAnims, levelAnim]
+  );
+
+  const waveTransforms = useMemo(
+    () =>
+      OUTER_WAVES.map((_, idx) => ({
+        scale: waveAnims[idx].interpolate({
+          inputRange: [0, 1],
+          outputRange: [1.0, 3.45],
+        }),
+        opacity: waveAnims[idx].interpolate({
+          inputRange: [0, 0.14, 0.65, 1],
+          outputRange: [0, 0.34, 0.16, 0],
+        }),
+      })),
+    [waveAnims]
+  );
 
   useEffect(() => {
     if (!active && !analyzing) {
-      ringAnims.forEach((a) => a.setValue(0));
+      discAnims.forEach((a) => a.setValue(0));
+      waveAnims.forEach((a) => a.setValue(0));
       return;
     }
 
-    const loops = ringAnims.map((anim, idx) => {
+    const discLoops = discAnims.map((anim, idx) => {
       anim.setValue(0);
+      const halfDur = analyzing ? 1250 : 950;
       return Animated.sequence([
-        Animated.delay(WAVE_CONFIGS[idx].delay),
+        Animated.delay(HALO_DISCS[idx].delay),
         Animated.loop(
           Animated.sequence([
             Animated.timing(anim, {
               toValue: 1,
-              duration: analyzing ? 1800 : 1400,
+              duration: halfDur,
               easing: Easing.inOut(Easing.sin),
               useNativeDriver: true,
             }),
             Animated.timing(anim, {
               toValue: 0,
-              duration: analyzing ? 1800 : 1400,
+              duration: halfDur,
               easing: Easing.inOut(Easing.sin),
               useNativeDriver: true,
             }),
@@ -212,81 +255,144 @@ function ShazamRippleRings({ active, analyzing, levelAnim }) {
       ]);
     });
 
-    loops.forEach((l) => l.start());
-    return () => loops.forEach((l) => l.stop());
-  }, [active, analyzing, ringAnims]);
+    const waveLoops = waveAnims.map((anim, idx) => {
+      anim.setValue(0);
+      return Animated.sequence([
+        Animated.delay(OUTER_WAVES[idx].delay),
+        Animated.loop(
+          Animated.timing(anim, {
+            toValue: 1,
+            duration: analyzing ? 2800 : OUTER_WAVES[idx].duration,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          })
+        ),
+      ]);
+    });
 
-  const groupScale = useMemo(
-    () =>
-      levelAnim.interpolate({
-        inputRange: [0, 1],
-        outputRange: [1, 1.24],
-      }),
-    [levelAnim]
-  );
+    discLoops.forEach((l) => l.start());
+    waveLoops.forEach((l) => l.start());
+    return () => {
+      discLoops.forEach((l) => l.stop());
+      waveLoops.forEach((l) => l.stop());
+    };
+  }, [active, analyzing, discAnims, waveAnims]);
 
-  if (!active && !analyzing) {
-    return (
-      <View style={s.rippleLayer} pointerEvents="none">
-        {WAVE_CONFIGS.slice(0, 3).map((cfg, idx) => (
-          <View
-            key={idx}
-            style={[
-              s.ringBase,
-              {
-                width: cfg.radius * 2,
-                height: cfg.radius * 2,
-                borderRadius: cfg.radius,
-                borderWidth: 1,
-                borderColor: `rgba(255, 255, 255, ${0.08 - idx * 0.025})`,
-              },
-            ]}
-          />
-        ))}
-      </View>
-    );
-  }
+  const isLive = active || analyzing;
+  const baseRgb = analyzing ? '34, 211, 238' : '255, 255, 255';
 
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        s.rippleLayer,
-        { transform: [{ scale: active ? groupScale : 1 }] },
-      ]}
-    >
-      {WAVE_CONFIGS.map((cfg, idx) => {
-        const pulseScale = ringAnims[idx].interpolate({
-          inputRange: [0, 1],
-          outputRange: [0.97, 1.07 + idx * 0.015],
-        });
-        const pulseOpacity = ringAnims[idx].interpolate({
-          inputRange: [0, 1],
-          outputRange: [cfg.baseOpacity * 0.55, Math.min(1, cfg.baseOpacity * 1.15)],
-        });
-        const ringColor = analyzing ? '#22d3ee' : '#ffffff';
+    <>
+      {/* 2 vòng sóng mảnh lan tỏa rộng ra sát viền màn hình */}
+      {isLive &&
+        OUTER_WAVES.map((w, idx) => (
+          <Animated.View
+            key={`wave-${idx}`}
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              width: w.baseRadius * 2,
+              height: w.baseRadius * 2,
+              borderRadius: w.baseRadius,
+              left: STAGE_CENTER - w.baseRadius,
+              top: STAGE_CENTER - w.baseRadius,
+              borderWidth: 1.5,
+              borderColor: `rgb(${baseRgb})`,
+              opacity: waveTransforms[idx].opacity,
+              transform: [{ scale: waveTransforms[idx].scale }],
+            }}
+          />
+        ))}
 
+      {/* 3 tầng đĩa đặc bán trong suốt đồng tâm chuẩn Shazam */}
+      {HALO_DISCS.map((cfg, idx) => {
+        const fillAlpha = isLive ? cfg.alpha : cfg.idleAlpha;
         return (
           <Animated.View
-            key={idx}
-            style={[
-              s.ringBase,
-              {
-                width: cfg.radius * 2,
-                height: cfg.radius * 2,
-                borderRadius: cfg.radius,
-                borderWidth: cfg.borderWidth,
-                borderColor: ringColor,
-                opacity: pulseOpacity,
-                transform: [{ scale: pulseScale }],
-              },
-            ]}
+            key={`disc-${idx}`}
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              width: cfg.radius * 2,
+              height: cfg.radius * 2,
+              borderRadius: cfg.radius,
+              left: STAGE_CENTER - cfg.radius,
+              top: STAGE_CENTER - cfg.radius,
+              backgroundColor: `rgba(${baseRgb}, ${fillAlpha})`,
+              transform: [{ scale: discScales[idx] }],
+            }}
           />
         );
       })}
-    </Animated.View>
+    </>
   );
-}
+});
+
+const ShazamSoundBars = React.memo(function ShazamSoundBars({ active, analyzing, levelAnim }) {
+  const barAnims = useRef([
+    new Animated.Value(0.45),
+    new Animated.Value(0.8),
+    new Animated.Value(0.45),
+  ]).current;
+
+  const barScales = useMemo(() => {
+    const voiceBoost = levelAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0.82, 1.32],
+    });
+    return barAnims.map((anim) => Animated.multiply(anim, voiceBoost));
+  }, [barAnims, levelAnim]);
+
+  useEffect(() => {
+    if (!active && !analyzing) {
+      barAnims.forEach((a) => a.setValue(0.45));
+      return;
+    }
+
+    const delays = [0, 140, 280];
+    const loops = barAnims.map((anim, idx) =>
+      Animated.sequence([
+        Animated.delay(delays[idx]),
+        Animated.loop(
+          Animated.sequence([
+            Animated.timing(anim, {
+              toValue: 1,
+              duration: analyzing ? 520 : 320,
+              easing: Easing.inOut(Easing.sin),
+              useNativeDriver: true,
+            }),
+            Animated.timing(anim, {
+              toValue: 0.38,
+              duration: analyzing ? 520 : 320,
+              easing: Easing.inOut(Easing.sin),
+              useNativeDriver: true,
+            }),
+          ])
+        ),
+      ])
+    );
+
+    loops.forEach((l) => l.start());
+    return () => loops.forEach((l) => l.stop());
+  }, [active, analyzing, barAnims]);
+
+  const visible = active || analyzing;
+
+  return (
+    <View style={[s.soundBarsWrap, !visible && s.soundBarsHidden]}>
+      {barScales.map((scaleY, idx) => (
+        <Animated.View
+          key={idx}
+          style={[
+            s.soundBar,
+            analyzing && s.soundBarAnalyzing,
+            { transform: [{ scaleY }] },
+          ]}
+        />
+      ))}
+    </View>
+  );
+});
 
 export default function App() {
   const recorder = useAudioRecorder({
@@ -304,10 +410,11 @@ export default function App() {
   const busyRef = useRef(false);
   const hasRealMeteringRef = useRef(false);
   const simPhaseRef = useRef(0);
+  const abortControllerRef = useRef(null);
+  const activeRequestIdRef = useRef(0);
 
-  // Tách 2 Animated.Value: native driver cho vòng sóng/nút, JS driver cho thanh volume
+  // 100% native driver animations (60fps mượt trên Android)
   const levelAnim = useRef(new Animated.Value(0)).current;
-  const barAnim = useRef(new Animated.Value(0)).current;
   const pressAnim = useRef(new Animated.Value(1)).current;
 
   // Đồng bộ mức âm lượng thực từ microphone Android (dBFS -> 0..1)
@@ -319,11 +426,6 @@ export default function App() {
         useNativeDriver: true,
         speed: 18,
         bounciness: 4,
-      }).start();
-      Animated.timing(barAnim, {
-        toValue: 0,
-        duration: 150,
-        useNativeDriver: false,
       }).start();
       return;
     }
@@ -338,13 +440,8 @@ export default function App() {
         speed: 24,
         bounciness: 6,
       }).start();
-      Animated.timing(barAnim, {
-        toValue: normalized,
-        duration: 75,
-        useNativeDriver: false,
-      }).start();
     }
-  }, [recording, recorderState?.metering, levelAnim, barAnim]);
+  }, [recording, recorderState?.metering, levelAnim]);
 
   // Dự phòng sóng rung mượt nếu phần cứng Android không trả về giá trị metering
   useEffect(() => {
@@ -363,15 +460,10 @@ export default function App() {
         speed: 18,
         bounciness: 5,
       }).start();
-      Animated.timing(barAnim, {
-        toValue: fallbackLevel,
-        duration: 90,
-        useNativeDriver: false,
-      }).start();
     }, 100);
 
     return () => clearInterval(timer);
-  }, [recording, levelAnim, barAnim]);
+  }, [recording, levelAnim]);
 
   // Tự động đánh thức Hugging Face Space ngầm ngay khi mở app để giảm thời gian chờ
   useEffect(() => {
@@ -437,13 +529,14 @@ export default function App() {
     return completeData;
   }
 
-  async function uploadViaGradio(cleanUrl, filePart) {
+  async function uploadViaGradio(cleanUrl, filePart, signal) {
     // Bước 1: Upload file âm thanh lên Gradio 5
     const upForm = new FormData();
     upForm.append('files', filePart);
     const upRes = await fetch(`${cleanUrl}/gradio_api/upload`, {
       method: 'POST',
       body: upForm,
+      signal,
     });
 
     // Nếu không phải Gradio (404), trả null để tự chuyển sang FastAPI /predict
@@ -462,6 +555,7 @@ export default function App() {
     const callRes = await fetch(`${cleanUrl}/gradio_api/call/predict`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal,
       body: JSON.stringify({
         data: [
           {
@@ -483,7 +577,9 @@ export default function App() {
     }
 
     // Bước 3: Đọc kết quả SSE từ Gradio 5
-    const sseRes = await fetch(`${cleanUrl}/gradio_api/call/predict/${eventId}`);
+    const sseRes = await fetch(`${cleanUrl}/gradio_api/call/predict/${eventId}`, {
+      signal,
+    });
     if (!sseRes.ok) {
       throw new Error(`Lỗi nhận kết quả từ Space (HTTP ${sseRes.status})`);
     }
@@ -498,6 +594,10 @@ export default function App() {
       return;
     }
 
+    const reqId = ++activeRequestIdRef.current;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setLoading(true);
     setSlowWakeup(false);
     setResult(null);
@@ -505,15 +605,17 @@ export default function App() {
 
     try {
       const filePart = await createUploadFilePart(uri, name, type);
+      if (reqId !== activeRequestIdRef.current || controller.signal.aborted) return;
 
       // Ưu tiên gọi Gradio 5 API (Hugging Face ZeroGPU), tự động dự phòng FastAPI /predict nếu chạy local
-      let data = await uploadViaGradio(cleanUrl, filePart);
+      let data = await uploadViaGradio(cleanUrl, filePart, controller.signal);
       if (data === null) {
         const form = new FormData();
         form.append('file', filePart);
         const res = await fetch(`${cleanUrl}/predict`, {
           method: 'POST',
           body: form,
+          signal: controller.signal,
         });
         if (!res.ok) {
           let msg = `Server trả về lỗi ${res.status}`;
@@ -529,12 +631,56 @@ export default function App() {
         data = await res.json();
       }
 
-      setResult(data);
+      if (reqId === activeRequestIdRef.current && !controller.signal.aborted) {
+        setResult(data);
+      }
     } catch (e) {
+      if (
+        reqId !== activeRequestIdRef.current ||
+        controller.signal.aborted ||
+        e?.name === 'AbortError'
+      ) {
+        return;
+      }
       setError(e?.message || 'Không kết nối được tới server backend');
     } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
+      if (reqId === activeRequestIdRef.current) {
+        setLoading(false);
+        setSlowWakeup(false);
+      }
+    }
+  }
+
+  async function cancelAction() {
+    // Hủy khi đang thu âm -> dừng micro và bỏ qua, KHÔNG gửi phân tích
+    if (recording) {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      try {
+        await recorder.stop();
+      } catch {
+        // Bỏ qua nếu recorder đã dừng trước đó
+      } finally {
+        setRecording(false);
+        setError(null);
+        busyRef.current = false;
+      }
+      return;
+    }
+
+    // Hủy khi đang gửi/chờ server phân tích -> ngắt request ngay lập tức
+    if (loading) {
+      activeRequestIdRef.current += 1;
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
       setLoading(false);
       setSlowWakeup(false);
+      setError(null);
     }
   }
 
@@ -598,19 +744,10 @@ export default function App() {
   const combinedBtnScale = useMemo(() => {
     const buttonVoiceScale = levelAnim.interpolate({
       inputRange: [0, 1],
-      outputRange: [1, 1.06],
+      outputRange: [1, 1.05],
     });
     return Animated.multiply(pressAnim, buttonVoiceScale);
   }, [levelAnim, pressAnim]);
-
-  const barWidth = useMemo(
-    () =>
-      barAnim.interpolate({
-        inputRange: [0, 1],
-        outputRange: [0, 196],
-      }),
-    [barAnim]
-  );
 
   const labelKey = result ? normalizeLabel(result.label) : null;
   const meta = labelKey ? LABEL_META[labelKey] : null;
@@ -658,7 +795,23 @@ export default function App() {
 
   return (
     <SafeAreaView style={s.safe}>
-      <StatusBar barStyle="light-content" backgroundColor="#000d13" />
+      <StatusBar barStyle="light-content" backgroundColor="#010f12" />
+
+      {/* Thanh trên cùng: Nút Cancel giống Shazam khi đang ghi âm hoặc phân tích */}
+      <View style={s.topBar} pointerEvents="box-none">
+        {(recording || loading) && (
+          <TouchableOpacity
+            onPress={cancelAction}
+            activeOpacity={0.75}
+            style={s.cancelBtn}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Text style={s.cancelIcon}>✕</Text>
+            <Text style={s.cancelText}>Cancel</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
       <ScrollView
         contentContainerStyle={s.scrollContent}
         bounces={false}
@@ -670,59 +823,67 @@ export default function App() {
           <Text style={s.subtitle}>{subStatusText}</Text>
         </View>
 
-        {/* Vùng trung tâm: 6 viền sóng Shazam + Nút logo HL Master */}
+        {/* Vùng trung tâm cố định tọa độ: 3 tầng đĩa Shazam + 2 vòng sóng lan tỏa + Nút HL đồng tâm tuyệt đối */}
         <View style={s.centerStage}>
-          <ShazamRippleRings
+          <View style={s.stageBox}>
+            <ShazamHaloLayers
+              active={recording}
+              analyzing={loading}
+              levelAnim={levelAnim}
+            />
+
+            <Animated.View
+              style={[
+                s.shazamBtnAnchor,
+                { transform: [{ scale: combinedBtnScale }] },
+              ]}
+            >
+              <Pressable
+                onPress={toggleRecording}
+                disabled={loading}
+                onPressIn={() =>
+                  Animated.timing(pressAnim, {
+                    toValue: 0.94,
+                    duration: 120,
+                    useNativeDriver: true,
+                  }).start()
+                }
+                onPressOut={() =>
+                  Animated.spring(pressAnim, {
+                    toValue: 1,
+                    useNativeDriver: true,
+                    speed: 20,
+                    bounciness: 6,
+                  }).start()
+                }
+                style={[
+                  s.shazamBtn,
+                  recording && s.shazamBtnActive,
+                  loading && s.shazamBtnLoading,
+                ]}
+              >
+                <Image
+                  source={HL_LOGO}
+                  style={[s.logoImg, loading && { opacity: 0.3 }]}
+                  resizeMode="contain"
+                />
+                {loading && (
+                  <View style={s.loadingOverlay}>
+                    <ActivityIndicator size="large" color="#22d3ee" />
+                  </View>
+                )}
+              </Pressable>
+            </Animated.View>
+          </View>
+        </View>
+
+        {/* Footer: 3 vạch sóng Shazam (|||), Thẻ kết quả, Báo lỗi & Chọn file */}
+        <View style={s.footer}>
+          <ShazamSoundBars
             active={recording}
             analyzing={loading}
             levelAnim={levelAnim}
           />
-
-          <Animated.View style={{ transform: [{ scale: combinedBtnScale }] }}>
-            <Pressable
-              onPress={toggleRecording}
-              disabled={loading}
-              onPressIn={() =>
-                Animated.timing(pressAnim, {
-                  toValue: 0.94,
-                  duration: 120,
-                  useNativeDriver: true,
-                }).start()
-              }
-              onPressOut={() =>
-                Animated.spring(pressAnim, {
-                  toValue: 1,
-                  useNativeDriver: true,
-                  speed: 20,
-                  bounciness: 6,
-                }).start()
-              }
-              style={[
-                s.shazamBtn,
-                recording && s.shazamBtnActive,
-                loading && s.shazamBtnLoading,
-              ]}
-            >
-              <Image
-                source={HL_LOGO}
-                style={[s.logoImg, loading && { opacity: 0.3 }]}
-                resizeMode="contain"
-              />
-              {loading && (
-                <View style={s.loadingOverlay}>
-                  <ActivityIndicator size="large" color="#22d3ee" />
-                </View>
-              )}
-            </Pressable>
-          </Animated.View>
-        </View>
-
-        {/* Footer: Thanh độ lớn âm thanh, Thẻ kết quả, Báo lỗi & Chọn file */}
-        <View style={s.footer}>
-          {/* Thanh đo độ lớn giọng nói (Loudness Meter) */}
-          <View style={[s.meterTrack, !recording && s.meterHidden]}>
-            <Animated.View style={[s.meterFill, { width: barWidth }]} />
-          </View>
 
           {/* Thông báo lỗi */}
           {error && (
@@ -823,22 +984,50 @@ export default function App() {
 const s = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: '#000d13',
+    backgroundColor: '#010f12',
     paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight || 16 : 0,
+    overflow: 'hidden',
+  },
+  topBar: {
+    position: 'absolute',
+    top: Platform.OS === 'android' ? (StatusBar.currentHeight || 16) + 8 : 54,
+    left: 16,
+    zIndex: 30,
+    elevation: 24,
+  },
+  cancelBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  cancelIcon: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '800',
+    lineHeight: 16,
+  },
+  cancelText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '600',
+    lineHeight: 18,
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 18,
+    paddingTop: 52,
     paddingBottom: 28,
-    overflow: 'hidden',
   },
   header: {
     width: '100%',
     alignItems: 'center',
-    paddingTop: 8,
+    zIndex: 10,
   },
   title: {
     color: '#ffffff',
@@ -855,48 +1044,53 @@ const s = StyleSheet.create({
   },
   centerStage: {
     width: '100%',
-    height: 310,
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 10,
+    overflow: 'visible',
+    zIndex: 1,
   },
-  rippleLayer: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
+  stageBox: {
+    width: STAGE_SIZE,
+    height: STAGE_SIZE,
+    position: 'relative',
+    overflow: 'visible',
   },
-  ringBase: {
+  shazamBtnAnchor: {
     position: 'absolute',
+    left: STAGE_CENTER - BTN_RADIUS,
+    top: STAGE_CENTER - BTN_RADIUS,
+    width: BTN_SIZE,
+    height: BTN_SIZE,
   },
   shazamBtn: {
-    width: 208,
-    height: 208,
-    borderRadius: 104,
-    backgroundColor: '#333c45',
+    width: BTN_SIZE,
+    height: BTN_SIZE,
+    borderRadius: BTN_RADIUS,
+    backgroundColor: '#333c43',
     borderWidth: 1.8,
-    borderColor: 'rgba(255, 255, 255, 0.45)',
+    borderColor: 'rgba(255, 255, 255, 0.55)',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 15 },
-    shadowOpacity: 0.85,
-    shadowRadius: 24,
-    elevation: 18,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.75,
+    shadowRadius: 20,
+    elevation: 16,
     overflow: 'hidden',
   },
   shazamBtnActive: {
-    borderColor: 'rgba(34, 211, 238, 0.85)',
+    borderColor: 'rgba(255, 255, 255, 0.78)',
   },
   shazamBtnLoading: {
-    borderColor: 'rgba(34, 211, 238, 0.55)',
+    borderColor: 'rgba(34, 211, 238, 0.75)',
   },
   logoImg: {
-    width: 162,
-    height: 162,
+    width: 128,
+    height: 128,
   },
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0, 13, 19, 0.45)',
+    backgroundColor: 'rgba(1, 15, 18, 0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -904,22 +1098,27 @@ const s = StyleSheet.create({
     width: '100%',
     maxWidth: 380,
     alignItems: 'center',
+    zIndex: 10,
   },
-  meterTrack: {
-    width: 196,
-    height: 7,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.10)',
-    overflow: 'hidden',
-    marginBottom: 14,
+  soundBarsWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    height: 26,
+    marginBottom: 10,
   },
-  meterHidden: {
+  soundBarsHidden: {
     opacity: 0,
   },
-  meterFill: {
-    height: '100%',
-    borderRadius: 999,
-    backgroundColor: '#2dd4bf',
+  soundBar: {
+    width: 5,
+    height: 20,
+    borderRadius: 3,
+    backgroundColor: '#ffffff',
+  },
+  soundBarAnalyzing: {
+    backgroundColor: '#22d3ee',
   },
   errorBox: {
     width: '100%',
