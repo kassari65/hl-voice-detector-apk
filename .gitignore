@@ -15,6 +15,7 @@ secrets.yaml
 /voice-detector/
 /deploy_bundle_v3/
 /HL-Voice-Detector-APK/
+/web_demo/
 .easignore
 task.md
 android_app/eas.json

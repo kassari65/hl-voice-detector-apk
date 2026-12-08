@@ -1,6 +1,6 @@
 # Vietnamese Human vs. AI Voice Detection (v3)
 
-End-to-end Vietnamese audio deepfake detection system built with **Wav2Vec2-XLS-R-300M + 2D Self-Attentive Aggregation (SA) + AASIST + Hard Example Mining (HEM)**, calibrated with **Platt Scaling**, deployed on **Hugging Face Spaces (ZeroGPU)**, and paired with a **React Native (Expo) Android app** and standalone web demo.
+End-to-end Vietnamese audio deepfake detection system built with **Wav2Vec2-XLS-R-300M + 2D Self-Attentive Aggregation (SA) + AASIST + Hard Example Mining (HEM)**, calibrated with **Platt Scaling**, deployed on **Hugging Face Spaces (ZeroGPU)**, and paired with a **React Native (Expo) Android app**.
 
 - **Live Web / API Demo (Hugging Face ZeroGPU):** https://huggingface.co/spaces/uwscarlett/hl-voice-detector
 - **Pretrained Checkpoint (Hugging Face Hub):** https://huggingface.co/uwscarlett/hl-voice-detector-v3
@@ -50,7 +50,6 @@ Evaluated strictly on **unseen AI generators** (`piper_vais1000` TTS and `knn_vc
 │   └── predict.py                   # CLI: Classify local audio files or folders
 ├── backend/                         # Hugging Face Spaces (ZeroGPU + Gradio 5 REST/SSE API)
 ├── android_app/                     # React Native (Expo) Android app (Shazam-style listening UI)
-├── web_demo/                        # Standalone HTML/JS web demo connected to HF Spaces API
 ├── .github/workflows/build-apk.yml  # CI/CD pipeline to build signed Android APK
 └── requirements.txt
 ```
@@ -95,4 +94,3 @@ python -m scripts.diagnose_shortcuts --clips quiet.m4a meet.m4a classroom.wav --
 
 - **Hugging Face Spaces Deployment:** Set `HF_TOKEN` in your local `.env` and run `python backend/upload_to_hf.py`.
 - **Android APK CI/CD:** Changes under `android_app/` trigger `.github/workflows/build-apk.yml` to build and upload `HL-Voice-Detector.apk` as a GitHub Actions artifact.
-- **Web Demo:** Open `web_demo/index.html` in a modern browser to test live microphone or file uploads against the Hugging Face ZeroGPU API.
