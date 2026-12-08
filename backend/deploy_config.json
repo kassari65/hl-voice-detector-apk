@@ -1,0 +1,70 @@
+{
+  "version": "v3_11generators",
+  "selected_model": "Wav2Vec2-XLS-R + SA + AASIST + HEM",
+  "model_arch": "Wav2Vec2-XLS-R-300M + SA + AASIST (with Per-Window Z-Norm)",
+  "ssl_backbone": "facebook/wav2vec2-xls-r-300m",
+  "labels": {
+    "0": "human_real",
+    "1": "ai_deepfake"
+  },
+  "optimal_threshold": 0.0248,
+  "validation_metrics": {
+    "Model": "2_SSL_AASIST_HEM",
+    "Threshold": 0.0248,
+    "Pooled_EER_%": 4.96,
+    "Balanced_EER_%": 6.2,
+    "TTS_EER_%": 1.54,
+    "VC_EER_%": 11.21,
+    "ROC_AUC": 0.9827,
+    "Accuracy_%": 94.84,
+    "Precision_%": 93.97,
+    "Recall_%": 95.83,
+    "F1_%": 94.89,
+    "Recall_TTS_%": 100.0,
+    "Recall_VC_%": 87.5,
+    "FPR_Real_%": 6.15
+  },
+  "unseen_test_metrics": {
+    "Model": "2_SSL_AASIST_HEM",
+    "Threshold": 0.0248,
+    "Pooled_EER_%": 5.26,
+    "Balanced_EER_%": 5.26,
+    "TTS_EER_%": 0.1,
+    "VC_EER_%": 6.75,
+    "ROC_AUC": 0.9899,
+    "Accuracy_%": 94.94,
+    "Precision_%": 93.81,
+    "Recall_%": 96.23,
+    "F1_%": 95.0,
+    "Recall_TTS_%": 100.0,
+    "Recall_VC_%": 92.46,
+    "FPR_Real_%": 6.35
+  },
+  "preprocessing": {
+    "sample_rate": 16000,
+    "channels": 1,
+    "seg_len_samples": 64600,
+    "hop_len_samples": 32000,
+    "highpass_hz": 30.0,
+    "lowpass_hz": 7200.0,
+    "vad_buffer_sec": 0.2,
+    "target_rms_db": -20.0,
+    "per_window_zero_mean_unit_var_in_forward": true
+  },
+  "operating_thresholds_by_target_fpr": {
+    "fpr_1pct": 0.0424,
+    "fpr_2pct": 0.0343,
+    "fpr_5pct": 0.0259,
+    "fpr_10pct": 0.0226
+  },
+  "platt_calibration": {
+    "a": 4.209179,
+    "b": 14.103546,
+    "formula": "1 / (1 + exp(-(a * ln(p / (1 - p)) + b)))",
+    "ui_risk_bands": {
+      "low_human": "< 0.35",
+      "uncertain": "0.35 - 0.65",
+      "high_ai": ">= 0.65"
+    }
+  }
+}

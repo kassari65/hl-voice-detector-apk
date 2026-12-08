@@ -1,0 +1,67 @@
+# ==============================================================================
+# Vietnamese Human vs. AI Voice Detection (v3 — 11 Generators)
+# Central configuration for preprocessing, training, HEM, and evaluation
+# ==============================================================================
+
+seed: 42
+
+dataset:
+  version: "v3_11generators"
+  real_source: "ViMD (Vietnamese Multi-Dialect Speech)"
+  splits:
+    train_generators:
+      - edge_tts
+      - gtts
+      - f5_tts_vi
+      - zerotts
+      - vixtts
+      - seed_vc
+    val_generators:
+      - mms_tts
+      - vieneu_tts
+      - openvoice_v2
+    unseen_test_generators:
+      - piper_vais1000
+      - knn_vc
+
+preprocessing:
+  sample_rate: 16000
+  channels: 1
+  highpass_hz: 30.0
+  lowpass_hz: 7200.0
+  vad_buffer_sec: 0.20
+  min_duration_sec: 1.0
+  target_rms_db: -20.0
+  rms_jitter_db: 0.5
+  limiter_ceil: 0.92
+  dither_dbfs: -68.0
+  seg_len_samples: 64600
+  hop_len_samples: 32000
+
+model:
+  name: "Wav2Vec2-XLS-R + SA + AASIST + HEM"
+  ssl_backbone: "facebook/wav2vec2-xls-r-300m"
+  num_classes: 2
+  per_window_z_norm: true
+
+training:
+  batch_size: 16
+  grad_accum: 1
+  num_workers: 2
+  aug_prob: 0.65
+  stage1_epochs: 20
+  stage1_lr: 1.0e-6
+  weight_decay: 1.0e-4
+  early_stopping_patience: 5
+
+hem:
+  epochs: 6
+  lr: 5.0e-7
+  hard_percentile: 80.0
+  hard_weight: 3.0
+  misclass_weight: 4.5
+
+deployment:
+  hf_model_repo: "uwscarlett/hl-voice-detector-v3"
+  hf_space_url: "https://uwscarlett-hl-voice-detector.hf.space"
+  config_json: "configs/deploy_config.json"

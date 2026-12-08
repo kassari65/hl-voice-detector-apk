@@ -1,11 +1,56 @@
-node_modules/
-.expo/
-android/
-ios/
-dist/
-web-build/
-*.apk
-*.aab
-*.keystore
+# ==============================================================================
+# Secrets & local environment
+# ==============================================================================
 .env
 *.env
+secrets.yaml
+
+# ==============================================================================
+# Colab notebooks, local papers, scratch backups & build artifacts
+# ==============================================================================
+*.ipynb
+.ipynb_checkpoints/
+*.pdf
+/assets/
+/voice-detector/
+/deploy_bundle_v3/
+/HL-Voice-Detector-APK/
+.easignore
+task.md
+android_app/eas.json
+
+# ==============================================================================
+# Datasets, audio files & large model weights (hosted on Hugging Face Hub)
+# ==============================================================================
+/data/
+/outputs/
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.safetensors
+*.zip
+*.apk
+*.wav
+*.mp3
+*.m4a
+
+# ==============================================================================
+# Python & Node / Expo build caches
+# ==============================================================================
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+node_modules/
+android_app/node_modules/
+android_app/.expo/
+android_app/android/
+android_app/ios/
+android_app/dist/
+android_app/release-apk/
+
+# OS metadata
+.DS_Store
+Thumbs.db
