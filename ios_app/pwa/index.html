@@ -11,7 +11,7 @@
   <!-- iOS Home-Screen Fullscreen PWA Metadata -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="HL Voice" />
+  <meta name="apple-mobile-web-app-title" content="HL Voice Detector" />
   <meta name="theme-color" content="#010f12" />
   <meta name="format-detection" content="telephone=no" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
@@ -19,17 +19,6 @@
   <link rel="manifest" href="./manifest.json" />
 
   <style>
-    :root {
-      --bg: #010f12;
-      --btn-fill: #333c43;
-      --cyan: #22d3ee;
-      --ai: #fb7185;
-      --real: #34d399;
-      --uncertain: #fbbf24;
-      --sub: #9ca3af;
-      --muted: #6b7280;
-    }
-
     * {
       box-sizing: border-box;
       margin: 0;
@@ -39,7 +28,7 @@
 
     html, body {
       min-height: 100%;
-      background-color: var(--bg);
+      background-color: #010f12;
       color: #ffffff;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
@@ -49,173 +38,113 @@
       overscroll-behavior-y: none;
     }
 
-    body {
+    .safe {
       position: relative;
-    }
-
-    .bg-glow {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.035), transparent 62%);
-      transition: background 0.35s ease;
-      z-index: 0;
-    }
-    .bg-glow.recording {
-      background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.085), transparent 62%);
-    }
-    .bg-glow.analyzing {
-      background: radial-gradient(circle at 50% 45%, rgba(34, 211, 238, 0.11), transparent 62%);
-    }
-
-    .app-shell {
-      position: relative;
-      z-index: 1;
       min-height: 100dvh;
-      max-width: 430px;
-      margin: 0 auto;
-      padding-top: calc(env(safe-area-inset-top, 14px) + 10px);
-      padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 20px);
-      padding-left: 20px;
-      padding-right: 20px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    /* Install Banner (only shown in normal iOS Safari, auto-hidden in Home Screen App) */
-    .install-banner {
-      display: none;
       width: 100%;
-      margin-bottom: 10px;
-      padding: 10px 12px;
-      border-radius: 14px;
-      background: rgba(34, 211, 238, 0.12);
-      border: 1px solid rgba(34, 211, 238, 0.30);
-      font-size: 12px;
-      line-height: 1.45;
-      color: #cffafe;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .install-banner.show {
-      display: flex;
-    }
-    .install-close {
-      background: rgba(255, 255, 255, 0.12);
-      color: #ffffff;
-      border: none;
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      font-size: 12px;
-      font-weight: 700;
-      flex-shrink: 0;
-      cursor: pointer;
+      background-color: #010f12;
+      overflow: hidden;
     }
 
-    /* Top Bar */
+    /* Thanh trên cùng: CHỈ có nút Cancel giống hệt bản Android APK */
     .top-bar {
-      width: 100%;
-      height: 40px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 10px;
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 16px) + 8px);
+      left: 16px;
+      z-index: 30;
+      pointer-events: none;
     }
     .cancel-btn {
       display: none;
+      pointer-events: auto;
+      flex-direction: row;
       align-items: center;
-      gap: 6px;
-      padding: 8px 14px;
+      gap: 7px;
+      padding: 8px 15px;
       border-radius: 999px;
       border: none;
-      background: rgba(255, 255, 255, 0.14);
-      color: #ffffff;
-      font-size: 14.5px;
-      font-weight: 600;
+      background-color: rgba(255, 255, 255, 0.14);
       cursor: pointer;
     }
     .cancel-btn.show {
       display: inline-flex;
     }
     .cancel-btn:active {
-      opacity: 0.72;
+      opacity: 0.75;
     }
-    .top-actions {
-      margin-left: auto;
-      display: flex;
-      align-items: center;
-      gap: 10px;
+    .cancel-icon {
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 16px;
     }
-    .icon-btn {
-      position: relative;
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      border: none;
-      background: rgba(255, 255, 255, 0.09);
-      color: rgba(255, 255, 255, 0.88);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-    .icon-btn:active {
-      transform: scale(0.93);
-    }
-    .history-dot {
-      display: none;
-      position: absolute;
-      top: 0;
-      right: 0;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--cyan);
-    }
-    .history-dot.show {
-      display: block;
+    .cancel-text {
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 18px;
     }
 
-    /* Header */
+    .scroll-content {
+      min-height: 100dvh;
+      width: 100%;
+      max-width: 430px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding-left: 20px;
+      padding-right: 20px;
+      padding-top: calc(env(safe-area-inset-top, 16px) + 52px);
+      padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 28px);
+    }
+
+    /* Header tối giản giống hệt APK */
     .header {
       width: 100%;
-      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       z-index: 10;
     }
     .title {
+      color: #ffffff;
       font-size: 22px;
       font-weight: 700;
+      text-align: center;
       letter-spacing: -0.2px;
-      color: #ffffff;
     }
     .subtitle {
+      color: #9ca3af;
       font-size: 13px;
-      color: var(--sub);
       margin-top: 6px;
-      line-height: 1.45;
-      min-height: 20px;
+      text-align: center;
+      line-height: 1.4;
     }
 
-    /* Center Shazam Stage */
+    /* Vùng trung tâm cố định tọa độ giống hệt APK: 3 tầng đĩa Shazam + 2 vòng sóng + Nút HL */
     .center-stage {
       width: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
-      margin: 10px 0;
       overflow: visible;
       z-index: 1;
     }
     .stage-box {
+      width: 368px;
+      height: 368px;
       position: relative;
-      width: 344px;
-      height: 344px;
       overflow: visible;
+      flex-shrink: 0;
     }
+    @media (max-width: 380px) {
+      .stage-box {
+        transform: scale(0.92);
+      }
+    }
+
     .wave-ring,
     .halo-disc {
       position: absolute;
@@ -232,17 +161,18 @@
       border: 1.5px solid #ffffff;
       opacity: 0;
     }
+
     .shazam-btn {
       position: absolute;
       top: 50%;
       left: 50%;
       width: 164px;
       height: 164px;
-      border-radius: 50%;
+      border-radius: 82px;
       transform: translate(-50%, -50%) scale(1);
-      background-color: var(--btn-fill);
+      background-color: #333c43;
       border: 1.8px solid rgba(255, 255, 255, 0.55);
-      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.78);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.75);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -257,12 +187,12 @@
       border-color: rgba(255, 255, 255, 0.78);
     }
     .shazam-btn.loading {
-      border-color: rgba(34, 211, 238, 0.78);
+      border-color: rgba(34, 211, 238, 0.75);
       cursor: wait;
     }
     .logo-img {
-      width: 126px;
-      height: 126px;
+      width: 128px;
+      height: 128px;
       object-fit: contain;
       pointer-events: none;
       transition: opacity 0.2s ease;
@@ -270,7 +200,7 @@
     .loading-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(1, 15, 18, 0.45);
+      background-color: rgba(1, 15, 18, 0.45);
       display: none;
       align-items: center;
       justify-content: center;
@@ -279,10 +209,10 @@
       display: flex;
     }
     .spinner {
-      width: 38px;
-      height: 38px;
+      width: 36px;
+      height: 36px;
       border: 3.5px solid rgba(34, 211, 238, 0.25);
-      border-top-color: var(--cyan);
+      border-top-color: #22d3ee;
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
     }
@@ -290,7 +220,7 @@
       to { transform: rotate(360deg); }
     }
 
-    /* Footer */
+    /* Footer giống hệt APK */
     .footer {
       width: 100%;
       max-width: 380px;
@@ -300,9 +230,9 @@
       z-index: 10;
     }
 
-    /* 3 Shazam Sound Bars */
     .sound-bars {
       display: flex;
+      flex-direction: row;
       align-items: center;
       justify-content: center;
       gap: 5px;
@@ -318,39 +248,37 @@
       width: 5px;
       height: 20px;
       border-radius: 3px;
-      background: #ffffff;
+      background-color: #ffffff;
       transform: scaleY(0.45);
       will-change: transform;
     }
     .sound-bars.analyzing .sound-bar {
-      background: var(--cyan);
+      background-color: #22d3ee;
     }
 
-    /* Error Box */
     .error-box {
       display: none;
       width: 100%;
-      padding: 11px 14px;
+      padding: 10px 14px;
       border-radius: 14px;
-      background: rgba(244, 63, 94, 0.14);
+      background-color: rgba(244, 63, 94, 0.14);
       border: 1px solid rgba(244, 63, 94, 0.35);
       color: #fda4af;
       font-size: 13px;
       text-align: center;
-      line-height: 1.45;
+      line-height: 18px;
       margin-bottom: 14px;
     }
     .error-box.show {
       display: block;
     }
 
-    /* Result Card */
     .result-card {
       display: none;
       width: 100%;
       padding: 16px;
       border-radius: 18px;
-      background: rgba(255, 255, 255, 0.06);
+      background-color: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.12);
       margin-bottom: 16px;
       text-align: left;
@@ -358,88 +286,77 @@
     .result-card.show {
       display: block;
     }
-    .result-top {
+    .result-top-row {
       display: flex;
+      flex-direction: row;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
     }
-    .res-badge {
+    .result-badge {
       padding: 4px 10px;
       border-radius: 999px;
+      border: 1px solid transparent;
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.4px;
     }
-    .res-conf {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 14px;
-      font-weight: 700;
+    .confidence-text {
       color: #e5e7eb;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Courier, monospace;
+      flex-shrink: 0;
     }
-    .res-model {
+    .result-model-text {
       color: #ffffff;
       font-size: 14px;
       font-weight: 700;
       margin-top: 10px;
     }
-    .res-source {
-      color: rgba(34, 211, 238, 0.88);
-      font-size: 11px;
-      font-weight: 500;
-      margin-top: 3px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .res-desc {
-      color: var(--sub);
-      font-size: 12.5px;
-      line-height: 1.5;
-      margin-top: 6px;
+    .result-desc-text {
+      color: #9ca3af;
+      font-size: 12px;
+      line-height: 18px;
+      margin-top: 4px;
     }
     .prob-block {
       margin-top: 12px;
     }
-    .prob-labels {
+    .prob-label-row {
       display: flex;
+      flex-direction: row;
       justify-content: space-between;
-      font-size: 11.5px;
-      font-weight: 600;
       margin-bottom: 6px;
     }
-    .prob-track {
+    .prob-label-ai {
+      color: #fb7185;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .prob-label-real {
+      color: #34d399;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .prob-bar-track {
       width: 100%;
       height: 6px;
       border-radius: 999px;
-      background: rgba(52, 211, 153, 0.35);
+      background-color: rgba(52, 211, 153, 0.35);
       overflow: hidden;
     }
-    .prob-fill-ai {
+    .prob-bar-ai {
       height: 100%;
-      background: var(--ai);
+      background-color: #fb7185;
       border-radius: 999px;
       transition: width 0.35s ease;
     }
-    .metric-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .metric-chip {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 10.5px;
-      color: rgba(255, 255, 255, 0.74);
-      padding: 4px 8px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.06);
-    }
-    .disclaimer {
-      color: var(--muted);
+    .disclaimer-text {
+      color: #6b7280;
       font-size: 11px;
       margin-top: 10px;
-      line-height: 1.4;
+      line-height: 15px;
     }
 
     .action-text {
@@ -450,12 +367,12 @@
       text-align: center;
     }
     .action-text.active {
-      color: var(--cyan);
+      color: #22d3ee;
     }
     .mic-tip {
-      color: var(--muted);
-      font-size: 11.5px;
-      margin-top: 5px;
+      color: #6b7280;
+      font-size: 11px;
+      margin-top: 4px;
       text-align: center;
     }
     .upload-btn {
@@ -463,354 +380,115 @@
       width: 100%;
       padding: 13px 18px;
       border-radius: 14px;
-      background: rgba(255, 255, 255, 0.07);
+      background-color: rgba(255, 255, 255, 0.07);
       border: 1px solid rgba(255, 255, 255, 0.16);
       color: #e5e7eb;
       font-size: 13px;
       font-weight: 600;
+      text-align: center;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
     }
     .upload-btn:active:not(:disabled) {
-      background: rgba(255, 255, 255, 0.13);
+      opacity: 0.78;
     }
     .upload-btn:disabled {
       opacity: 0.45;
       cursor: not-allowed;
     }
-
-    /* Native-style iOS Bottom Sheet Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.65);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 100;
-    }
-    .modal-backdrop.show {
-      display: flex;
-    }
-    .sheet {
-      width: 100%;
-      max-width: 440px;
-      max-height: 82dvh;
-      background: #07191f;
-      border-top-left-radius: 22px;
-      border-top-right-radius: 22px;
-      border-top: 1px solid rgba(255, 255, 255, 0.12);
-      padding: 16px 18px calc(env(safe-area-inset-bottom, 16px) + 18px);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    .sheet-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-    }
-    .sheet-title {
-      font-size: 16px;
-      font-weight: 700;
-    }
-    .sheet-btn {
-      background: none;
-      border: none;
-      color: var(--cyan);
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      padding: 4px 6px;
-    }
-    .sheet-btn.danger {
-      color: var(--ai);
-    }
-    .sheet-body {
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-    .history-empty {
-      text-align: center;
-      color: var(--sub);
-      font-size: 13px;
-      padding: 36px 16px;
-      line-height: 1.5;
-    }
-    .history-item {
-      width: 100%;
-      text-align: left;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 12px 14px;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      color: #ffffff;
-      cursor: pointer;
-    }
-    .history-item:active {
-      background: rgba(255, 255, 255, 0.1);
-    }
-    .hist-name {
-      font-size: 13.5px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 210px;
-    }
-    .hist-meta {
-      font-size: 11.5px;
-      color: var(--sub);
-      margin-top: 3px;
-    }
-    .hist-score {
-      text-align: right;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-    .field-label {
-      display: block;
-      font-size: 12px;
-      color: var(--sub);
-      margin-bottom: 6px;
-    }
-    .url-input {
-      width: 100%;
-      padding: 11px 12px;
-      border-radius: 12px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.06);
-      color: #ffffff;
-      font-size: 13px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      outline: none;
-    }
-    .url-input:focus {
-      border-color: var(--cyan);
-    }
-    .settings-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .btn-secondary {
-      flex: 1;
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.06);
-      color: #e5e7eb;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-primary {
-      flex: 1;
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: none;
-      background: var(--cyan);
-      color: #010f12;
-      font-size: 12.5px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .conn-status {
-      font-size: 12px;
-      margin-top: 8px;
-      min-height: 18px;
-    }
-    .info-box {
-      margin-top: 16px;
-      padding: 12px 14px;
-      border-radius: 14px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 12px;
-      line-height: 1.7;
-      color: var(--sub);
-    }
-    .info-box strong {
-      color: #ffffff;
-    }
   </style>
 </head>
 <body>
-  <div id="bgGlow" class="bg-glow"></div>
-
-  <div class="app-shell">
-    <!-- Smart iOS Add-to-Home-Screen Tip -->
-    <div id="installBanner" class="install-banner">
-      <span>📲 <strong>Cài làm App iPhone:</strong> Bấm nút <strong>Chia sẻ (⬆)</strong> dưới Safari → <strong>Thêm vào MH chính</strong></span>
-      <button id="installClose" class="install-close" type="button" aria-label="Đóng">✕</button>
-    </div>
-
-    <!-- Top Bar -->
+  <div class="safe">
+    <!-- Thanh trên cùng: Nút Cancel giống hệt bản Android APK -->
     <div class="top-bar">
       <button id="cancelBtn" class="cancel-btn" type="button">
-        <span>✕</span>
-        <span>Cancel</span>
+        <span class="cancel-icon">✕</span>
+        <span class="cancel-text">Cancel</span>
       </button>
-
-      <div class="top-actions">
-        <button id="historyBtn" class="icon-btn" type="button" aria-label="Lịch sử phân tích">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-            <path d="M3 3v5h5" />
-            <path d="M12 7v5l3 2" />
-          </svg>
-          <span id="historyDot" class="history-dot"></span>
-        </button>
-
-        <button id="settingsBtn" class="icon-btn" type="button" aria-label="Cài đặt">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-          </svg>
-        </button>
-      </div>
     </div>
 
-    <!-- Header -->
-    <header class="header">
-      <h1 class="title">Nhận Diện Giọng Người &amp; AI</h1>
-      <p id="subStatus" class="subtitle">Chạm nút logo để bắt đầu phân tích</p>
-    </header>
+    <div class="scroll-content">
+      <!-- Header tối giản -->
+      <header class="header">
+        <h1 class="title">Nhận Diện Giọng Người &amp; AI</h1>
+        <p id="subStatus" class="subtitle">Chạm nút logo để bắt đầu phân tích</p>
+      </header>
 
-    <!-- Center Stage -->
-    <main class="center-stage">
-      <div class="stage-box">
-        <div id="wave0" class="wave-ring"></div>
-        <div id="wave1" class="wave-ring"></div>
+      <!-- Vùng trung tâm cố định tọa độ -->
+      <main class="center-stage">
+        <div class="stage-box">
+          <div id="wave0" class="wave-ring"></div>
+          <div id="wave1" class="wave-ring"></div>
 
-        <div id="disc0" class="halo-disc" style="width:344px;height:344px;"></div>
-        <div id="disc1" class="halo-disc" style="width:280px;height:280px;"></div>
-        <div id="disc2" class="halo-disc" style="width:216px;height:216px;"></div>
+          <div id="disc0" class="halo-disc" style="width:360px;height:360px;"></div>
+          <div id="disc1" class="halo-disc" style="width:292px;height:292px;"></div>
+          <div id="disc2" class="halo-disc" style="width:224px;height:224px;"></div>
 
-        <button id="hlBtn" type="button" class="shazam-btn" aria-label="Ghi âm và phân tích">
-          <img id="hlLogo" class="logo-img" src="./logo_hl_master.png" alt="HL Logo" />
-          <div id="loadingOverlay" class="loading-overlay">
-            <div class="spinner"></div>
+          <button id="hlBtn" type="button" class="shazam-btn" aria-label="Ghi âm và phân tích">
+            <img id="hlLogo" class="logo-img" src="./logo_hl_master.png" alt="Logo HL" />
+            <div id="loadingOverlay" class="loading-overlay">
+              <div class="spinner"></div>
+            </div>
+          </button>
+        </div>
+      </main>
+
+      <!-- Footer giống hệt bản Android APK -->
+      <footer class="footer">
+        <div id="soundBars" class="sound-bars">
+          <div id="bar0" class="sound-bar"></div>
+          <div id="bar1" class="sound-bar"></div>
+          <div id="bar2" class="sound-bar"></div>
+        </div>
+
+        <div id="errorBox" class="error-box"></div>
+
+        <div id="resultCard" class="result-card">
+          <div class="result-top-row">
+            <span id="resBadge" class="result-badge"></span>
+            <span id="resConf" class="confidence-text"></span>
           </div>
+          <div id="resModel" class="result-model-text">Wav2Vec2-XLS-R + AASIST (v3)</div>
+          <div id="resDesc" class="result-desc-text"></div>
+
+          <div class="prob-block">
+            <div class="prob-label-row">
+              <span id="probAiTxt" class="prob-label-ai">AI: 0%</span>
+              <span id="probRealTxt" class="prob-label-real">Người thật: 0%</span>
+            </div>
+            <div class="prob-bar-track">
+              <div id="probAiBar" class="prob-bar-ai" style="width:0%;"></div>
+            </div>
+          </div>
+
+          <div class="disclaimer-text">
+            Ước lượng của mô hình, không phải kết luận tuyệt đối.
+          </div>
+        </div>
+
+        <p id="actionText" class="action-text">CHẠM ĐỂ BẮT ĐẦU GHI ÂM</p>
+        <p class="mic-tip">Nói gần micro hoặc chọn file ghi âm để kiểm tra</p>
+
+        <input
+          id="fileInput"
+          type="file"
+          accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.opus"
+          hidden
+        />
+        <button id="uploadBtn" type="button" class="upload-btn">
+          Chọn file âm thanh (.wav, .mp3, .m4a)
         </button>
-      </div>
-    </main>
-
-    <!-- Footer -->
-    <footer class="footer">
-      <div id="soundBars" class="sound-bars">
-        <div id="bar0" class="sound-bar"></div>
-        <div id="bar1" class="sound-bar"></div>
-        <div id="bar2" class="sound-bar"></div>
-      </div>
-
-      <div id="errorBox" class="error-box"></div>
-      <audio id="previewPlayer" controls playsinline style="display:none;width:100%;height:36px;margin-bottom:12px;border-radius:10px;"></audio>
-
-      <div id="resultCard" class="result-card">
-        <div class="result-top">
-          <span id="resBadge" class="res-badge"></span>
-          <span id="resConf" class="res-conf"></span>
-        </div>
-        <div id="resModel" class="res-model">Wav2Vec2-XLS-R + SA + AASIST + HEM</div>
-        <div id="resSource" class="res-source"></div>
-        <div id="resDesc" class="res-desc"></div>
-
-        <div class="prob-block">
-          <div class="prob-labels">
-            <span id="probAiTxt" style="color:#fb7185;">AI: 0%</span>
-            <span id="probRealTxt" style="color:#34d399;">Người thật: 0%</span>
-          </div>
-          <div class="prob-track">
-            <div id="probAiBar" class="prob-fill-ai" style="width:0%;"></div>
-          </div>
-        </div>
-
-        <div id="metricChips" class="metric-chips"></div>
-
-        <div class="disclaimer">Ước lượng của mô hình, không phải kết luận tuyệt đối.</div>
-      </div>
-
-      <p id="actionText" class="action-text">CHẠM ĐỂ BẮT ĐẦU GHI ÂM</p>
-      <p id="micTip" class="mic-tip">Nói gần micro hoặc chọn file ghi âm để kiểm tra</p>
-
-      <input
-        id="fileInput"
-        type="file"
-        accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.opus"
-        hidden
-      />
-      <button id="uploadBtn" type="button" class="upload-btn">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <polyline points="17 8 12 3 7 8" />
-          <line x1="12" y1="3" x2="12" y2="15" />
-        </svg>
-        <span>Chọn file âm thanh (.wav, .mp3, .m4a)</span>
-      </button>
-    </footer>
-  </div>
-
-  <!-- History Modal -->
-  <div id="historyModal" class="modal-backdrop">
-    <div class="sheet">
-      <div class="sheet-head">
-        <button id="clearHistoryBtn" class="sheet-btn danger" type="button">Xóa hết</button>
-        <div class="sheet-title">Lịch sử phân tích</div>
-        <button id="closeHistoryBtn" class="sheet-btn" type="button">Đóng</button>
-      </div>
-      <div id="historyList" class="sheet-body"></div>
-    </div>
-  </div>
-
-  <!-- Settings Modal -->
-  <div id="settingsModal" class="modal-backdrop">
-    <div class="sheet">
-      <div class="sheet-head">
-        <button id="closeSettingsBtn" class="sheet-btn" type="button" style="color:#9ca3af;">Hủy</button>
-        <div class="sheet-title">Cài đặt máy chủ</div>
-        <button id="saveSettingsBtn" class="sheet-btn" type="button">Lưu</button>
-      </div>
-      <div class="sheet-body">
-        <label class="field-label" for="apiUrlInput">URL Máy chủ AI (Gradio 5 / FastAPI)</label>
-        <input id="apiUrlInput" class="url-input" type="url" autocomplete="off" autocorrect="off" autocapitalize="off" />
-
-        <div class="settings-actions">
-          <button id="testConnBtn" class="btn-primary" type="button">Kiểm tra kết nối</button>
-          <button id="resetUrlBtn" class="btn-secondary" type="button">Mặc định HF</button>
-        </div>
-        <div id="connStatus" class="conn-status"></div>
-
-        <div class="info-box">
-          <div><strong>Mô hình:</strong> Wav2Vec2-XLS-R + SA + AASIST + HEM (v3)</div>
-          <div><strong>Hiệu chỉnh:</strong> Platt Scaling (Unseen EER 5.26%, AUC 0.9899)</div>
-          <div><strong>Thu âm iPhone:</strong> Native MediaRecorder (AAC/MP4)</div>
-          <div><strong>Cài đặt:</strong> Không cần USB · Chạy trực tiếp trên iOS</div>
-        </div>
-      </div>
+      </footer>
     </div>
   </div>
 
   <script>
-    const DEFAULT_API_URL = 'https://uwscarlett-hl-voice-detector.hf.space';
-    const STORAGE_URL_KEY = 'hl_voice_pwa_api_url_v1';
-    const STORAGE_HISTORY_KEY = 'hl_voice_pwa_history_v1';
-    const TARGET_SR = 16000;
+    const API_URL = 'https://uwscarlett-hl-voice-detector.hf.space';
 
-    const HALO_SPECS = [
-      { el: document.getElementById('disc0'), activeAlpha: 0.12, idleAlpha: 0.035, delay: 0.34, pulseMax: 1.05, voiceBoost: 0.11 },
-      { el: document.getElementById('disc1'), activeAlpha: 0.20, idleAlpha: 0.055, delay: 0.17, pulseMax: 1.06, voiceBoost: 0.09 },
-      { el: document.getElementById('disc2'), activeAlpha: 0.28, idleAlpha: 0.075, delay: 0.00, pulseMax: 1.07, voiceBoost: 0.07 },
+    const HALO_DISCS = [
+      { el: document.getElementById('disc0'), alpha: 0.12, idleAlpha: 0.035, delay: 0.34, pulseMax: 1.05, voiceBoost: 0.11 },
+      { el: document.getElementById('disc1'), alpha: 0.20, idleAlpha: 0.055, delay: 0.17, pulseMax: 1.06, voiceBoost: 0.09 },
+      { el: document.getElementById('disc2'), alpha: 0.28, idleAlpha: 0.075, delay: 0.00, pulseMax: 1.07, voiceBoost: 0.07 },
     ];
     const WAVE_ELS = [document.getElementById('wave0'), document.getElementById('wave1')];
     const BAR_ELS = [document.getElementById('bar0'), document.getElementById('bar1'), document.getElementById('bar2')];
@@ -818,160 +496,104 @@
     const LABEL_META = {
       ai: {
         badge: 'PHÁT HIỆN: GIỌNG AI (DEEPFAKE)',
-        short: 'Giọng AI',
         color: '#fb7185',
-        bg: 'rgba(244, 63, 94, 0.18)',
-        border: 'rgba(244, 63, 94, 0.38)',
+        badgeBg: 'rgba(244, 63, 94, 0.18)',
+        badgeBorder: 'rgba(244, 63, 94, 0.38)',
+        defaultTitle: 'Wav2Vec2-XLS-R + AASIST (v3)',
         defaultDesc: 'Phát hiện dấu vết tổng hợp nơ-ron / vocoder trong tín hiệu giọng nói.',
       },
       real: {
         badge: 'XÁC THỰC: GIỌNG NGƯỜI THẬT (REAL)',
-        short: 'Người thật',
         color: '#34d399',
-        bg: 'rgba(16, 185, 129, 0.18)',
-        border: 'rgba(16, 185, 129, 0.38)',
+        badgeBg: 'rgba(16, 185, 129, 0.18)',
+        badgeBorder: 'rgba(16, 185, 129, 0.38)',
+        defaultTitle: 'Wav2Vec2-XLS-R + AASIST (v3)',
         defaultDesc: 'Đặc trưng phổ âm học tự nhiên, không ghi nhận bất thường tổng hợp AI.',
       },
       uncertain: {
         badge: 'CẢNH BÁO: KHÔNG CHẮC CHẮN',
-        short: 'Không chắc chắn',
         color: '#fbbf24',
-        bg: 'rgba(245, 158, 11, 0.18)',
-        border: 'rgba(245, 158, 11, 0.38)',
+        badgeBg: 'rgba(245, 158, 11, 0.18)',
+        badgeBorder: 'rgba(245, 158, 11, 0.38)',
+        defaultTitle: 'Wav2Vec2-XLS-R + AASIST (v3)',
         defaultDesc: 'Âm thanh quá ngắn, nhiều tạp âm hoặc nằm sát ngưỡng phân loại. Hãy thử thu lại rõ hơn.',
       },
     };
 
-    // DOM elements
-    const bgGlow = document.getElementById('bgGlow');
-    const installBanner = document.getElementById('installBanner');
-    const installClose = document.getElementById('installClose');
     const cancelBtn = document.getElementById('cancelBtn');
-    const historyBtn = document.getElementById('historyBtn');
-    const historyDot = document.getElementById('historyDot');
-    const settingsBtn = document.getElementById('settingsBtn');
     const subStatus = document.getElementById('subStatus');
     const hlBtn = document.getElementById('hlBtn');
     const hlLogo = document.getElementById('hlLogo');
     const loadingOverlay = document.getElementById('loadingOverlay');
     const soundBars = document.getElementById('soundBars');
     const errorBox = document.getElementById('errorBox');
-    const previewPlayer = document.getElementById('previewPlayer');
     const resultCard = document.getElementById('resultCard');
     const resBadge = document.getElementById('resBadge');
     const resConf = document.getElementById('resConf');
     const resModel = document.getElementById('resModel');
-    const resSource = document.getElementById('resSource');
     const resDesc = document.getElementById('resDesc');
     const probAiTxt = document.getElementById('probAiTxt');
     const probRealTxt = document.getElementById('probRealTxt');
     const probAiBar = document.getElementById('probAiBar');
-    const metricChips = document.getElementById('metricChips');
     const actionText = document.getElementById('actionText');
-    const micTip = document.getElementById('micTip');
     const uploadBtn = document.getElementById('uploadBtn');
     const fileInput = document.getElementById('fileInput');
 
-    // Modals
-    const historyModal = document.getElementById('historyModal');
-    const historyList = document.getElementById('historyList');
-    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
-    const closeHistoryBtn = document.getElementById('closeHistoryBtn');
-    const settingsModal = document.getElementById('settingsModal');
-    const apiUrlInput = document.getElementById('apiUrlInput');
-    const testConnBtn = document.getElementById('testConnBtn');
-    const resetUrlBtn = document.getElementById('resetUrlBtn');
-    const connStatus = document.getElementById('connStatus');
-    const closeSettingsBtn = document.getElementById('closeSettingsBtn');
-    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-    // App State
-    let apiBaseUrl = (localStorage.getItem(STORAGE_URL_KEY) || DEFAULT_API_URL).trim().replace(/\/+$/, '');
-    let historyItems = loadHistory();
     let isRecording = false;
     let isLoading = false;
+    let isBusy = false;
     let isPressed = false;
     let audioLevel = 0;
-    let targetLevel = 0;
+    let simPhase = 0;
     let recStartTime = 0;
     let secTimer = null;
     let slowTimer = null;
     let abortCtrl = null;
     let reqSeq = 0;
 
-    // Native MediaRecorder + AnalyserNode (100% iOS Safari & Standalone PWA reliable)
-    let mediaRecorder = null;
+    // Giữ tham chiếu global cho stream & recorder để WebKit không thu gom rác (GC) giữa chừng
+    let activeStream = null;
+    let activeRecorder = null;
     let recordedChunks = [];
-    let chosenMimeType = '';
     let recordingCanceled = false;
-    let audioCtx = null;
-    let analyserNode = null;
-    let analyserData = null;
-    let micStream = null;
-    let hasRealMetering = false;
-    let simPhase = 0;
-    let lastPreviewUrl = null;
+    let selectedMime = '';
 
-    // Register Service Worker
+    // Cập nhật Service Worker mới nhất ngay lập tức
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        reg.update().catch(() => {});
+      }).catch(() => {});
     }
 
-    // Show Add-to-Home-Screen guide only on non-standalone iOS Safari
-    const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-    if (isIOS && !isStandalone && !sessionStorage.getItem('hl_install_dismissed')) {
-      installBanner.classList.add('show');
-    }
-    installClose.addEventListener('click', () => {
-      installBanner.classList.remove('show');
-      sessionStorage.setItem('hl_install_dismissed', '1');
+    // Tự động đánh thức Hugging Face Space ngầm ngay khi mở app
+    fetch(`${API_URL}/gradio_api/info`).catch(() => {});
+
+    // Giải phóng micro sạch sẽ nếu người dùng ẩn app PWA trên iPhone (tránh khóa zombie mic)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && isRecording) {
+        cancelAction();
+      }
     });
 
-    // Auto wake-up Hugging Face Space on launch
-    function wakeUpServer() {
-      if (!apiBaseUrl) return;
-      fetch(`${apiBaseUrl}/gradio_api/info`).catch(() => {});
-    }
-    wakeUpServer();
-    updateHistoryDot();
-
-    // 60fps Shazam Visual Stage Loop
-    function renderStageFrame(tsMs) {
+    // 60fps Shazam stage animation (không mở AudioContext xung đột với MediaRecorder trên iOS)
+    function renderFrame(tsMs) {
       const now = tsMs / 1000;
       const isLive = isRecording || isLoading;
       const rgb = isLoading ? '34, 211, 238' : '255, 255, 255';
 
       if (isRecording) {
-        if (analyserNode && analyserData) {
-          analyserNode.getByteTimeDomainData(analyserData);
-          let sumSq = 0;
-          for (let i = 0; i < analyserData.length; i++) {
-            const v = (analyserData[i] - 128) / 128;
-            sumSq += v * v;
-          }
-          const rms = Math.sqrt(sumSq / analyserData.length);
-          if (rms > 0.002) {
-            hasRealMetering = true;
-            const db = 20 * Math.log10(rms + 1e-9);
-            targetLevel = Math.max(0.08, Math.min(1, (db + 52) / 42));
-          } else if (hasRealMetering) {
-            targetLevel = 0.06;
-          }
-        }
-        if (!hasRealMetering) {
-          simPhase += 0.06;
-          targetLevel = Math.max(0.14, Math.min(0.82, Math.sin(simPhase) * 0.28 + Math.sin(simPhase * 2.1) * 0.18 + 0.42));
-        }
+        simPhase += 0.055;
+        const target = Math.max(
+          0.14,
+          Math.min(0.85, Math.sin(simPhase) * 0.30 + Math.sin(simPhase * 2.1) * 0.19 + 0.44)
+        );
+        audioLevel = audioLevel * 0.8 + target * 0.2;
       } else {
-        targetLevel = 0;
+        audioLevel *= 0.85;
       }
 
-      audioLevel = isRecording
-        ? audioLevel * 0.72 + targetLevel * 0.28
-        : audioLevel * 0.85;
-
-      // 2 Outer Expanding Waves
       WAVE_ELS.forEach((el, idx) => {
         if (!isLive) {
           el.style.opacity = '0';
@@ -991,24 +613,21 @@
         el.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
       });
 
-      // 3 Concentric Halo Discs
-      HALO_SPECS.forEach((spec) => {
+      HALO_DISCS.forEach((cfg) => {
         const cycle = isLoading ? 2.5 : 1.9;
         const pulse = isLive
-          ? 1 + ((Math.sin(((now - spec.delay) / cycle) * Math.PI * 2) + 1) * 0.5) * (spec.pulseMax - 1)
+          ? 1 + ((Math.sin(((now - cfg.delay) / cycle) * Math.PI * 2) + 1) * 0.5) * (cfg.pulseMax - 1)
           : 1;
-        const voice = 1 + (isRecording ? audioLevel * spec.voiceBoost : 0);
-        const alpha = isLive ? spec.activeAlpha : spec.idleAlpha;
+        const voice = 1 + (isRecording ? audioLevel * cfg.voiceBoost : 0);
+        const alpha = isLive ? cfg.alpha : cfg.idleAlpha;
 
-        spec.el.style.backgroundColor = `rgba(${rgb}, ${alpha})`;
-        spec.el.style.transform = `translate(-50%, -50%) scale(${(pulse * voice).toFixed(4)})`;
+        cfg.el.style.backgroundColor = `rgba(${rgb}, ${alpha})`;
+        cfg.el.style.transform = `translate(-50%, -50%) scale(${(pulse * voice).toFixed(4)})`;
       });
 
-      // Center Button Scale
       const btnScale = (isPressed ? 0.94 : 1.0) * (1 + (isRecording ? audioLevel * 0.05 : 0));
       hlBtn.style.transform = `translate(-50%, -50%) scale(${btnScale.toFixed(4)})`;
 
-      // 3 Sound Bars
       if (isLive) {
         const delays = [0, 0.14, 0.28];
         const period = isLoading ? 1.04 : 0.64;
@@ -1020,20 +639,21 @@
         });
       }
 
-      requestAnimationFrame(renderStageFrame);
+      requestAnimationFrame(renderFrame);
     }
-    requestAnimationFrame(renderStageFrame);
+    requestAnimationFrame(renderFrame);
 
-    // Helpers
-    function formatTime(sec) {
-      const s = Math.max(0, Math.floor(sec));
-      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    function formatDuration(sec) {
+      const total = Math.max(0, Math.floor(sec || 0));
+      const mins = String(Math.floor(total / 60)).padStart(2, '0');
+      const secs = String(total % 60).padStart(2, '0');
+      return `${mins}:${secs}`;
     }
 
     function normalizeLabel(raw) {
       const k = String(raw || '').trim().toLowerCase();
-      if (k === 'ai' || k === 'ai_deepfake' || k === 'fake' || k === 'spoof') return 'ai';
-      if (k === 'real' || k === 'human_real' || k === 'human' || k === 'bonafide') return 'real';
+      if (k === 'ai' || k === 'ai_deepfake' || k === 'fake') return 'ai';
+      if (k === 'real' || k === 'human_real' || k === 'human') return 'real';
       return 'uncertain';
     }
 
@@ -1047,7 +667,8 @@
         else if (m.includes('mpeg') || m.includes('mp3')) ext = 'mp3';
         else if (m.includes('ogg') || m.includes('opus')) ext = 'ogg';
         else if (m.includes('flac')) ext = 'flac';
-        else if (m.includes('aac')) ext = 'aac';
+        else if (m.includes('aac') || m.includes('mp4') || m.includes('m4a')) ext = 'm4a';
+        else if (m.includes('webm')) ext = 'webm';
         else ext = 'm4a';
       }
       const stem = clean
@@ -1068,9 +689,7 @@
       errorBox.classList.remove('show');
     }
 
-    function syncUIState() {
-      bgGlow.classList.toggle('recording', isRecording);
-      bgGlow.classList.toggle('analyzing', isLoading);
+    function syncUI() {
       cancelBtn.classList.toggle('show', isRecording || isLoading);
       hlBtn.classList.toggle('active', isRecording);
       hlBtn.classList.toggle('loading', isLoading);
@@ -1084,59 +703,35 @@
       if (isRecording) {
         actionText.textContent = 'CHẠM LẠI ĐỂ DỪNG & PHÂN TÍCH';
         actionText.classList.add('active');
-        micTip.textContent = 'Khuyên nói rõ 3–6 giây rồi chạm lại vào logo';
       } else if (isLoading) {
         actionText.textContent = 'ĐANG KẾT NỐI MÁY CHỦ AI...';
         actionText.classList.add('active');
-        micTip.textContent = 'Nói gần micro hoặc chọn file ghi âm để kiểm tra';
       } else {
         actionText.textContent = resultCard.classList.contains('show')
           ? 'CHẠM LOGO ĐỂ GHI ÂM LẠI'
           : 'CHẠM ĐỂ BẮT ĐẦU GHI ÂM';
         actionText.classList.remove('active');
-        micTip.textContent = 'Nói gần micro hoặc chọn file ghi âm để kiểm tra';
       }
     }
 
-    function setPreviewAudio(blob) {
-      if (lastPreviewUrl) {
-        URL.revokeObjectURL(lastPreviewUrl);
-        lastPreviewUrl = null;
-      }
-      if (!blob || blob.size === 0) {
-        previewPlayer.style.display = 'none';
-        previewPlayer.removeAttribute('src');
-        return;
-      }
-      lastPreviewUrl = URL.createObjectURL(blob);
-      previewPlayer.src = lastPreviewUrl;
-      previewPlayer.style.display = 'block';
-    }
-
-    function teardownRecorder() {
+    function releaseMicHardware() {
       if (secTimer) { clearInterval(secTimer); secTimer = null; }
-      if (micStream) {
-        micStream.getTracks().forEach((t) => t.stop());
+      if (activeStream) {
+        activeStream.getTracks().forEach((t) => {
+          try { t.stop(); } catch {}
+        });
+        activeStream = null;
       }
-      if (audioCtx) {
-        audioCtx.close().catch(() => {});
-      }
-      mediaRecorder = null;
-      analyserNode = null;
-      analyserData = null;
-      micStream = null;
-      audioCtx = null;
-      hasRealMetering = false;
-      targetLevel = 0;
+      activeRecorder = null;
       isRecording = false;
     }
 
-    function pickSupportedRecorderMime() {
+    function pickMimeType() {
       if (!window.MediaRecorder || typeof MediaRecorder.isTypeSupported !== 'function') return '';
-      const candidates = isIOS
-        ? ['audio/mp4', 'audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/webm']
+      const list = isIOS
+        ? ['audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm']
         : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
-      for (const mime of candidates) {
+      for (const mime of list) {
         try {
           if (MediaRecorder.isTypeSupported(mime)) return mime;
         } catch {}
@@ -1154,32 +749,40 @@
     }
 
     async function startRecording() {
+      if (isBusy || isLoading) return;
+      isBusy = true;
       clearError();
-      setPreviewAudio(null);
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showError('Trình duyệt không hỗ trợ ghi âm. Hãy mở bằng Safari trên iPhone qua kết nối HTTPS.');
-        return;
-      }
-      if (typeof window.MediaRecorder === 'undefined') {
-        showError('Trình duyệt không hỗ trợ MediaRecorder. Hãy cập nhật iOS hoặc dùng nút "Chọn file âm thanh".');
-        return;
-      }
 
       try {
-        // Dùng { audio: true } chuẩn gốc để iOS Safari không bị tắt tiếng micro
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        micStream = stream;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showError('Trình duyệt không hỗ trợ ghi âm. Hãy mở bằng Safari trên iPhone.');
+          return;
+        }
+        if (typeof window.MediaRecorder === 'undefined') {
+          showError('iOS trên máy chưa hỗ trợ MediaRecorder. Hãy dùng nút "Chọn file âm thanh".');
+          return;
+        }
 
-        chosenMimeType = pickSupportedRecorderMime();
+        // Đặt audioSession chuẩn iOS (nếu iOS 17+ hỗ trợ) trước khi mở micro
+        if (navigator.audioSession) {
+          try { navigator.audioSession.type = 'play-and-record'; } catch {}
+        }
+
+        // Đảm bảo giải phóng hoàn toàn luồng mic cũ trước khi xin luồng mới
+        releaseMicHardware();
+
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        activeStream = stream;
+
+        selectedMime = pickMimeType();
         recordedChunks = [];
         recordingCanceled = false;
-        hasRealMetering = false;
         simPhase = 0;
 
-        const recorder = chosenMimeType
-          ? new MediaRecorder(stream, { mimeType: chosenMimeType })
+        const recorder = selectedMime
+          ? new MediaRecorder(stream, { mimeType: selectedMime })
           : new MediaRecorder(stream);
-        mediaRecorder = recorder;
+        activeRecorder = recorder;
 
         recorder.ondataavailable = (ev) => {
           if (ev.data && ev.data.size > 0) {
@@ -1188,93 +791,80 @@
         };
 
         recorder.onerror = (ev) => {
-          teardownRecorder();
-          syncUIState();
+          releaseMicHardware();
+          syncUI();
           subStatus.textContent = 'Chạm nút logo để bắt đầu phân tích';
-          showError(`Lỗi ghi âm trên thiết bị: ${ev?.error?.message || 'Không xác định'}`);
+          showError(`Lỗi ghi âm trên iPhone: ${ev?.error?.message || 'Không xác định'}`);
         };
 
         recorder.onstop = async () => {
           const wasCanceled = recordingCanceled;
           const elapsedSec = (Date.now() - recStartTime) / 1000;
-          const chunks = recordedChunks;
-          const finalMime = recorder.mimeType || chosenMimeType || (isIOS ? 'audio/mp4' : 'audio/webm');
+          const chunks = recordedChunks.slice();
+          const finalMime = recorder.mimeType || selectedMime || (isIOS ? 'audio/mp4' : 'audio/webm');
           recordedChunks = [];
-          teardownRecorder();
-          syncUIState();
+          releaseMicHardware();
+          syncUI();
 
           if (wasCanceled) {
             subStatus.textContent = 'Chạm nút logo để bắt đầu phân tích';
             return;
           }
 
-          const blob = new Blob(chunks, { type: finalMime });
-          if (elapsedSec < 0.5 || blob.size < 1024) {
+          if (elapsedSec < 0.5) {
             subStatus.textContent = 'Chạm nút logo để bắt đầu phân tích';
-            showError('Đoạn ghi âm quá ngắn (< 0.5 giây). Hãy nói rõ tối thiểu 2–4 giây để phân tích chính xác.');
+            showError('Đoạn ghi âm quá ngắn (< 0.5 giây). Hãy nói rõ tối thiểu 2–4 giây.');
             return;
           }
 
-          setPreviewAudio(blob);
+          const blob = new Blob(chunks, { type: finalMime });
+          if (blob.size === 0) {
+            subStatus.textContent = 'Chạm nút logo để bắt đầu phân tích';
+            showError('Không thu được dữ liệu từ micro (0 bytes). Hãy đóng hẳn app mở lại hoặc chọn file ghi âm từ ứng dụng Ghi âm.');
+            return;
+          }
+
           const ext = extFromMime(finalMime);
-          const now = new Date();
-          const label = `Ghi âm ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-          await analyzeAudioBlob(blob, `recording.${ext}`, label, 'microphone');
+          await uploadAudio(blob, `recording.${ext}`);
         };
 
-        // Khởi tạo AnalyserNode sau getUserMedia (không nối ra destination để không ảnh hưởng MediaRecorder trên iOS)
-        try {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) {
-            audioCtx = new AudioCtx();
-            if (audioCtx.state === 'suspended') {
-              audioCtx.resume().catch(() => {});
-            }
-            const src = audioCtx.createMediaStreamSource(stream);
-            analyserNode = audioCtx.createAnalyser();
-            analyserNode.fftSize = 256;
-            analyserData = new Uint8Array(analyserNode.fftSize);
-            src.connect(analyserNode);
-          }
-        } catch {
-          analyserNode = null;
-          analyserData = null;
-        }
-
-        // Gọi start() KHÔNG truyền timeslice để iOS Safari đóng gói nguyên vẹn header MP4/M4A
-        recorder.start();
+        // BẮT BUỘC truyền timeslice (1000ms) trên iOS Safari/PWA để iOS đẩy dữ liệu đều mỗi giây, không bị rỗng 0 bytes
+        recorder.start(1000);
         resultCard.classList.remove('show');
         isRecording = true;
         recStartTime = Date.now();
         subStatus.textContent = 'Đang lắng nghe (00:00) — Sóng rung theo giọng nói';
         secTimer = setInterval(() => {
           const sec = (Date.now() - recStartTime) / 1000;
-          subStatus.textContent = `Đang lắng nghe (${formatTime(sec)}) — Sóng rung theo giọng nói`;
+          subStatus.textContent = `Đang lắng nghe (${formatDuration(sec)}) — Sóng rung theo giọng nói`;
         }, 250);
-        syncUIState();
+        syncUI();
       } catch (err) {
-        teardownRecorder();
-        syncUIState();
+        releaseMicHardware();
+        syncUI();
         if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
-          showError('Cần cấp quyền Micro cho Safari / HL Voice trong Cài đặt iPhone để ghi âm.');
+          showError('Cần cấp quyền micro để thu âm giọng nói.');
         } else {
-          showError(`Không khởi động được micro: ${err?.message || 'Lỗi thiết bị'}`);
+          showError(err?.message || 'Không thể khởi động ghi âm.');
         }
+      } finally {
+        isBusy = false;
       }
     }
 
-    function stopAndAnalyzeRecording() {
-      if (!isRecording || !mediaRecorder) return;
+    function stopRecording() {
+      if (isBusy || !isRecording || !activeRecorder) return;
       recordingCanceled = false;
       isRecording = false;
       if (secTimer) { clearInterval(secTimer); secTimer = null; }
       try {
-        if (mediaRecorder.state !== 'inactive') {
-          mediaRecorder.stop();
+        if (activeRecorder.state === 'recording') {
+          try { activeRecorder.requestData(); } catch {}
+          activeRecorder.stop();
         }
       } catch {
-        teardownRecorder();
-        syncUIState();
+        releaseMicHardware();
+        syncUI();
       }
     }
 
@@ -1285,18 +875,19 @@
         if (secTimer) { clearInterval(secTimer); secTimer = null; }
         clearError();
         try {
-          if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-            mediaRecorder.stop();
+          if (activeRecorder && activeRecorder.state !== 'inactive') {
+            activeRecorder.stop();
           } else {
-            teardownRecorder();
+            releaseMicHardware();
           }
         } catch {
-          teardownRecorder();
+          releaseMicHardware();
         }
         subStatus.textContent = 'Chạm nút logo để bắt đầu phân tích';
-        syncUIState();
+        syncUI();
         return;
       }
+
       if (isLoading) {
         reqSeq += 1;
         if (abortCtrl) { abortCtrl.abort(); abortCtrl = null; }
@@ -1304,11 +895,10 @@
         isLoading = false;
         clearError();
         subStatus.textContent = 'Chạm nút logo để bắt đầu phân tích';
-        syncUIState();
+        syncUI();
       }
     }
 
-    // Gradio 5 SSE Parser
     function parseGradioSSE(sseText) {
       const blocks = String(sseText || '').split(/\r?\n\r?\n/);
       let completeData = null;
@@ -1346,27 +936,17 @@
       }
 
       if (!completeData) {
-        throw new Error('Không nhận được kết quả từ Space (có thể server đang ngủ, hãy thử bấm lại).');
+        throw new Error('Không nhận được kết quả từ Gradio Space (có thể server đang ngủ, hãy thử bấm lại).');
       }
 
       if (Array.isArray(completeData)) {
-        const obj = completeData.find((x) => x && typeof x === 'object' && ('label' in x || 'prob_ai' in x));
+        const obj = completeData.find((x) => x && typeof x === 'object' && 'label' in x);
         return obj || completeData[0];
       }
       return completeData;
     }
 
-    async function analyzeAudioBlob(blob, rawFilename, displayName, sourceKind) {
-      const cleanUrl = (apiBaseUrl || '').trim().replace(/\/+$/, '');
-      if (!cleanUrl) {
-        showError('Chưa cấu hình URL máy chủ. Vào biểu tượng Cài đặt để nhập.');
-        return;
-      }
-      if (!blob || blob.size === 0) {
-        showError('File âm thanh bị rỗng (0 bytes).');
-        return;
-      }
-
+    async function uploadAudio(blob, rawName) {
       const myReq = ++reqSeq;
       const controller = new AbortController();
       abortCtrl = controller;
@@ -1375,7 +955,7 @@
       resultCard.classList.remove('show');
       isLoading = true;
       subStatus.textContent = 'Đang phân tích phổ âm học Wav2Vec2 + AASIST...';
-      syncUIState();
+      syncUI();
 
       if (slowTimer) clearTimeout(slowTimer);
       slowTimer = setTimeout(() => {
@@ -1385,92 +965,69 @@
       }, 8000);
 
       try {
-        const safeName = sanitizeFilename(rawFilename, blob.type);
-        const safeMime = blob.type || (safeName.endsWith('.wav') ? 'audio/wav' : 'audio/mp4');
+        const safeName = sanitizeFilename(rawName, blob.type);
+        const safeMime = blob.type || 'audio/mp4';
 
-        // Bước 1: Thử Gradio 5 API (/gradio_api/upload)
         const upForm = new FormData();
         upForm.append('files', blob, safeName);
-        const upRes = await fetch(`${cleanUrl}/gradio_api/upload`, {
+        const upRes = await fetch(`${API_URL}/gradio_api/upload`, {
           method: 'POST',
           body: upForm,
           signal: controller.signal,
         });
-
-        let data = null;
-        if (upRes.status === 404) {
-          // Dự phòng FastAPI /predict (server local)
-          const fForm = new FormData();
-          fForm.append('file', blob, safeName);
-          const fRes = await fetch(`${cleanUrl}/predict`, {
-            method: 'POST',
-            body: fForm,
-            signal: controller.signal,
-          });
-          if (!fRes.ok) {
-            const raw = await fRes.text().catch(() => '');
-            throw new Error(`Server trả về lỗi ${fRes.status}${raw ? `: ${raw.slice(0, 120)}` : ''}`);
-          }
-          data = await fRes.json();
-        } else {
-          if (!upRes.ok) {
-            throw new Error(`Lỗi upload file lên Space (HTTP ${upRes.status}).`);
-          }
-          const uploaded = await upRes.json();
-          const serverPath = Array.isArray(uploaded) ? uploaded[0] : null;
-          if (!serverPath) throw new Error('Space không trả về đường dẫn file sau khi upload.');
-
-          const callRes = await fetch(`${cleanUrl}/gradio_api/call/predict`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: controller.signal,
-            body: JSON.stringify({
-              data: [
-                {
-                  path: serverPath,
-                  orig_name: safeName,
-                  mime_type: safeMime,
-                  meta: { _type: 'gradio.FileData' },
-                },
-              ],
-            }),
-          });
-          if (!callRes.ok) throw new Error(`Không gọi được API phân tích (HTTP ${callRes.status}).`);
-          const { event_id } = await callRes.json();
-          if (!event_id) throw new Error('Không nhận được mã tác vụ (event_id) từ Space.');
-
-          const sseRes = await fetch(`${cleanUrl}/gradio_api/call/predict/${event_id}`, {
-            signal: controller.signal,
-          });
-          if (!sseRes.ok) throw new Error(`Lỗi đọc kết quả từ Space (HTTP ${sseRes.status}).`);
-          data = parseGradioSSE(await sseRes.text());
+        if (!upRes.ok) {
+          throw new Error(`Lỗi upload file lên Space (HTTP ${upRes.status})`);
         }
+        const uploaded = await upRes.json();
+        const serverPath = Array.isArray(uploaded) ? uploaded[0] : null;
+        if (!serverPath) throw new Error('Space không trả về đường dẫn file sau khi upload.');
+
+        const callRes = await fetch(`${API_URL}/gradio_api/call/predict`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            data: [
+              {
+                path: serverPath,
+                orig_name: safeName,
+                mime_type: safeMime,
+                meta: { _type: 'gradio.FileData' },
+              },
+            ],
+          }),
+        });
+        if (!callRes.ok) {
+          throw new Error(`Không gọi được API phân tích (HTTP ${callRes.status})`);
+        }
+        const { event_id } = await callRes.json();
+        if (!event_id) throw new Error('Không nhận được mã tác vụ (event_id) từ Space.');
+
+        const sseRes = await fetch(`${API_URL}/gradio_api/call/predict/${event_id}`, {
+          signal: controller.signal,
+        });
+        if (!sseRes.ok) {
+          throw new Error(`Lỗi nhận kết quả từ Space (HTTP ${sseRes.status})`);
+        }
+        const data = parseGradioSSE(await sseRes.text());
 
         if (myReq !== reqSeq || controller.signal.aborted) return;
-
-        displayResult(data, displayName);
-        saveHistoryEntry({
-          id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-          createdAt: Date.now(),
-          sourceKind,
-          sourceName: displayName,
-          result: data,
-        });
+        displayResult(data);
       } catch (err) {
         if (myReq !== reqSeq || controller.signal.aborted || err?.name === 'AbortError') return;
         subStatus.textContent = 'Chạm nút logo để bắt đầu phân tích';
-        showError(err?.message || 'Không kết nối được tới máy chủ AI.');
+        showError(err?.message || 'Không kết nối được tới server backend');
       } finally {
         if (abortCtrl === controller) abortCtrl = null;
         if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
         if (myReq === reqSeq) {
           isLoading = false;
-          syncUIState();
+          syncUI();
         }
       }
     }
 
-    function displayResult(data, sourceName) {
+    function displayResult(data) {
       const key = normalizeLabel(data?.label);
       const meta = LABEL_META[key];
 
@@ -1491,109 +1048,20 @@
 
       resBadge.textContent = meta.badge;
       resBadge.style.color = meta.color;
-      resBadge.style.background = meta.bg;
-      resBadge.style.border = `1px solid ${meta.border}`;
+      resBadge.style.backgroundColor = meta.badgeBg;
+      resBadge.style.borderColor = meta.badgeBorder;
       resConf.textContent = `${conf}%`;
-      resModel.textContent = data?.model_name || 'Wav2Vec2-XLS-R + SA + AASIST + HEM';
-      resSource.textContent = sourceName ? `Nguồn: ${sourceName}` : '';
-      resSource.style.display = sourceName ? 'block' : 'none';
+      resModel.textContent = data?.model_name || meta.defaultTitle;
       resDesc.textContent = data?.explanation || meta.defaultDesc;
       probAiTxt.textContent = `AI: ${(probAi * 100).toFixed(1)}%`;
       probRealTxt.textContent = `Người thật: ${(probReal * 100).toFixed(1)}%`;
       probAiBar.style.width = `${Math.round(probAi * 100)}%`;
 
-      metricChips.innerHTML = '';
-      if (typeof data?.duration_sec === 'number') {
-        const c = document.createElement('span');
-        c.className = 'metric-chip';
-        c.textContent = `⏱ ${data.duration_sec.toFixed(1)}s`;
-        metricChips.appendChild(c);
-      }
-      if (typeof data?.num_windows === 'number') {
-        const c = document.createElement('span');
-        c.className = 'metric-chip';
-        c.textContent = `◫ ${data.num_windows} cửa sổ`;
-        metricChips.appendChild(c);
-      }
-      if (typeof data?.inference_ms === 'number') {
-        const c = document.createElement('span');
-        c.className = 'metric-chip';
-        c.textContent = `⚡ ${data.inference_ms} ms`;
-        metricChips.appendChild(c);
-      }
-
       resultCard.classList.add('show');
       subStatus.textContent = 'Đã hoàn thành phân tích âm học AI';
-      syncUIState();
+      syncUI();
     }
 
-    // History Persistence
-    function loadHistory() {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]');
-        return Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return [];
-      }
-    }
-
-    function saveHistoryEntry(entry) {
-      historyItems.unshift(entry);
-      if (historyItems.length > 40) historyItems = historyItems.slice(0, 40);
-      try {
-        localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(historyItems));
-      } catch {}
-      updateHistoryDot();
-    }
-
-    function updateHistoryDot() {
-      historyDot.classList.toggle('show', historyItems.length > 0);
-    }
-
-    function renderHistoryList() {
-      if (!historyItems.length) {
-        historyList.innerHTML = '<div class="history-empty">Chưa có lịch sử phân tích.<br/>Các kết quả thu âm hoặc kiểm tra file sẽ tự động lưu tại đây.</div>';
-        clearHistoryBtn.style.visibility = 'hidden';
-        return;
-      }
-      clearHistoryBtn.style.visibility = 'visible';
-      historyList.innerHTML = '';
-      for (const item of historyItems) {
-        const key = normalizeLabel(item.result?.label);
-        const meta = LABEL_META[key];
-        const probAi = typeof item.result?.prob_ai === 'number' ? item.result.prob_ai : 0.5;
-        const probReal = typeof item.result?.prob_real === 'number' ? item.result.prob_real : 1 - probAi;
-        const conf = key === 'real' ? probReal * 100 : key === 'ai' ? probAi * 100 : Math.max(probAi, probReal) * 100;
-        const d = new Date(item.createdAt);
-        const timeStr = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'history-item';
-        btn.innerHTML = `
-          <div>
-            <div class="hist-name">${item.sourceKind === 'microphone' ? '🎙 ' : '📄 '}${escapeHtml(item.sourceName || 'Âm thanh')}</div>
-            <div class="hist-meta"><span style="color:${meta.color};font-weight:700;">${meta.short}</span> • ${timeStr}</div>
-          </div>
-          <div class="hist-score">
-            <div style="font-size:14px;font-weight:700;">${conf.toFixed(1)}%</div>
-            <div style="font-size:10.5px;color:#9ca3af;">AI ${Math.round(probAi * 100)}%</div>
-          </div>
-        `;
-        btn.addEventListener('click', () => {
-          clearError();
-          displayResult(item.result, item.sourceName);
-          historyModal.classList.remove('show');
-        });
-        historyList.appendChild(btn);
-      }
-    }
-
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    }
-
-    // Event Listeners
     hlBtn.addEventListener('pointerdown', () => { isPressed = true; });
     hlBtn.addEventListener('pointerup', () => { isPressed = false; });
     hlBtn.addEventListener('pointercancel', () => { isPressed = false; });
@@ -1602,88 +1070,21 @@
     hlBtn.addEventListener('click', () => {
       if (isLoading) return;
       if (!isRecording) startRecording();
-      else stopAndAnalyzeRecording();
+      else stopRecording();
     });
 
     cancelBtn.addEventListener('click', cancelAction);
 
     uploadBtn.addEventListener('click', () => {
-      if (isRecording || isLoading) return;
+      if (isLoading || isRecording) return;
       fileInput.value = '';
       fileInput.click();
     });
 
     fileInput.addEventListener('change', async (ev) => {
-      const file = ev.target.files && ev.target.files[0];
-      if (!file) return;
-      setPreviewAudio(file);
-      await analyzeAudioBlob(file, file.name, file.name, 'file');
-    });
-
-    // History Modal events
-    historyBtn.addEventListener('click', () => {
-      renderHistoryList();
-      historyModal.classList.add('show');
-    });
-    closeHistoryBtn.addEventListener('click', () => historyModal.classList.remove('show'));
-    historyModal.addEventListener('click', (e) => {
-      if (e.target === historyModal) historyModal.classList.remove('show');
-    });
-    clearHistoryBtn.addEventListener('click', () => {
-      historyItems = [];
-      try { localStorage.removeItem(STORAGE_HISTORY_KEY); } catch {}
-      updateHistoryDot();
-      renderHistoryList();
-    });
-
-    // Settings Modal events
-    settingsBtn.addEventListener('click', () => {
-      apiUrlInput.value = apiBaseUrl;
-      connStatus.textContent = '';
-      settingsModal.classList.add('show');
-    });
-    closeSettingsBtn.addEventListener('click', () => settingsModal.classList.remove('show'));
-    settingsModal.addEventListener('click', (e) => {
-      if (e.target === settingsModal) settingsModal.classList.remove('show');
-    });
-    resetUrlBtn.addEventListener('click', () => {
-      apiUrlInput.value = DEFAULT_API_URL;
-      connStatus.style.color = '#34d399';
-      connStatus.textContent = 'Đã khôi phục địa chỉ Hugging Face Space mặc định.';
-    });
-    testConnBtn.addEventListener('click', async () => {
-      const candidate = apiUrlInput.value.trim().replace(/\/+$/, '');
-      if (!candidate) {
-        connStatus.style.color = '#fb7185';
-        connStatus.textContent = 'Vui lòng nhập URL máy chủ.';
-        return;
-      }
-      connStatus.style.color = '#22d3ee';
-      connStatus.textContent = 'Đang kiểm tra kết nối...';
-      const t0 = performance.now();
-      try {
-        const res = await fetch(`${candidate}/gradio_api/info`);
-        const ms = Math.round(performance.now() - t0);
-        if (res.ok || res.status === 404) {
-          connStatus.style.color = '#34d399';
-          connStatus.textContent = `Kết nối thành công (${ms} ms).`;
-        } else {
-          connStatus.style.color = '#fb7185';
-          connStatus.textContent = `Máy chủ trả về mã HTTP ${res.status}.`;
-        }
-      } catch (err) {
-        connStatus.style.color = '#fb7185';
-        connStatus.textContent = `Không kết nối được: ${err?.message || 'Lỗi mạng'}`;
-      }
-    });
-    saveSettingsBtn.addEventListener('click', () => {
-      const candidate = apiUrlInput.value.trim().replace(/\/+$/, '');
-      if (candidate) {
-        apiBaseUrl = candidate;
-        try { localStorage.setItem(STORAGE_URL_KEY, apiBaseUrl); } catch {}
-        wakeUpServer();
-      }
-      settingsModal.classList.remove('show');
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      await uploadAudio(f, f.name || 'audio.m4a');
     });
   </script>
 </body>

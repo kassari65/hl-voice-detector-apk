@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hl-voice-ios-pwa-v2';
+const CACHE_NAME = 'hl-voice-ios-pwa-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',
