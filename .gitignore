@@ -32,6 +32,7 @@ android_app/eas.json
 *.safetensors
 *.zip
 *.apk
+*.ipa
 *.wav
 *.mp3
 *.m4a
@@ -51,6 +52,11 @@ android_app/android/
 android_app/ios/
 android_app/dist/
 android_app/release-apk/
+ios_app/build/
+ios_app/release-ipa/
+ios_app/DerivedData/
+**/xcuserdata/
+*.xcworkspace/xcuserdata/
 
 # OS metadata
 .DS_Store

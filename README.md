@@ -50,7 +50,9 @@ Evaluated strictly on **unseen AI generators** (`piper_vais1000` TTS and `knn_vc
 │   └── predict.py                   # CLI: Classify local audio files or folders
 ├── backend/                         # Hugging Face Spaces (ZeroGPU + Gradio 5 REST/SSE API)
 ├── android_app/                     # React Native (Expo) Android app (Shazam-style listening UI)
+├── ios_app/                         # Native SwiftUI iOS app (iOS 16+, Shazam-style listening UI)
 ├── .github/workflows/build-apk.yml  # CI/CD pipeline to build signed Android APK
+├── .github/workflows/build-ios-ipa.yml # CI/CD pipeline to build iOS IPA (ARM64)
 └── requirements.txt
 ```
 
@@ -90,7 +92,8 @@ python -m scripts.evaluate --checkpoint outputs/checkpoints_v3/best_wav2vec2_aas
 python -m scripts.diagnose_shortcuts --clips quiet.m4a meet.m4a classroom.wav --noise-clip classroom.wav --snr-db 20
 ```
 
-### 4. Backend & Android App
+### 4. Backend, Android & iOS Apps
 
 - **Hugging Face Spaces Deployment:** Set `HF_TOKEN` in your local `.env` and run `python backend/upload_to_hf.py`.
 - **Android APK CI/CD:** Changes under `android_app/` trigger `.github/workflows/build-apk.yml` to build and upload `HL-Voice-Detector.apk` as a GitHub Actions artifact.
+- **iOS IPA CI/CD:** Changes under `ios_app/` trigger `.github/workflows/build-ios-ipa.yml` on macOS to build and upload `HL-Voice-Detector.ipa` (installable for free on personal iPhone via Sideloadly or Xcode; see `ios_app/README.md`).

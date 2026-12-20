@@ -1,0 +1,61 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'ios_app/**'
+      - '.github/workflows/build-ios-ipa.yml'
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Run Swift API & SSE logic tests
+        run: |
+          swiftc \
+            ios_app/HLVoiceDetector/Models/AnalysisModels.swift \
+            ios_app/HLVoiceDetector/Services/VoiceDetectorAPI.swift \
+            ios_app/Tests/RunLogicTests.swift \
+            -o /tmp/hl_ios_logic_tests
+          /tmp/hl_ios_logic_tests
+
+      - name: Build unsigned iOS Release app (ARM64)
+        run: |
+          xcodebuild \
+            -project ios_app/HLVoiceDetector.xcodeproj \
+            -scheme HLVoiceDetector \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ios_app/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            clean build
+
+      - name: Package HL-Voice-Detector.ipa
+        run: |
+          APP_PATH="ios_app/build/Build/Products/Release-iphoneos/HLVoiceDetector.app"
+          test -d "$APP_PATH"
+          mkdir -p ios_app/release-ipa/Payload
+          cp -R "$APP_PATH" ios_app/release-ipa/Payload/
+          cd ios_app/release-ipa
+          zip -r -y HL-Voice-Detector.ipa Payload
+          ls -lh HL-Voice-Detector.ipa
+
+      - name: Upload HL-Voice-Detector.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: HL-Voice-Detector-IPA
+          path: ios_app/release-ipa/HL-Voice-Detector.ipa
+          retention-days: 30
