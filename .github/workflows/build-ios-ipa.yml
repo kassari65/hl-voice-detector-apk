@@ -2,7 +2,7 @@ name: Build iOS IPA
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ ios, main, master ]
     paths:
       - 'ios_app/**'
       - '.github/workflows/build-ios-ipa.yml'
