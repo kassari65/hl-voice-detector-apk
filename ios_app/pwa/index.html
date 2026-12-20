@@ -771,7 +771,19 @@
         // Đảm bảo giải phóng hoàn toàn luồng mic cũ trước khi xin luồng mới
         releaseMicHardware();
 
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        // Tắt các bộ lọc WebRTC (khử ồn/khử vọng/AGC) để tránh làm méo phổ giọng nói giống AI Deepfake
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+            },
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
         activeStream = stream;
 
         selectedMime = pickMimeType();
@@ -779,9 +791,15 @@
         recordingCanceled = false;
         simPhase = 0;
 
-        const recorder = selectedMime
-          ? new MediaRecorder(stream, { mimeType: selectedMime })
-          : new MediaRecorder(stream);
+        const recOpts = selectedMime
+          ? { mimeType: selectedMime, audioBitsPerSecond: 128000 }
+          : { audioBitsPerSecond: 128000 };
+        let recorder;
+        try {
+          recorder = new MediaRecorder(stream, recOpts);
+        } catch {
+          recorder = selectedMime ? new MediaRecorder(stream, { mimeType: selectedMime }) : new MediaRecorder(stream);
+        }
         activeRecorder = recorder;
 
         recorder.ondataavailable = (ev) => {
@@ -968,8 +986,12 @@
         const safeName = sanitizeFilename(rawName, blob.type);
         const safeMime = blob.type || 'audio/mp4';
 
+        // Đọc trọn vẹn dữ liệu byte (hỗ trợ cả file lưu trên iCloud Drive của iPhone) trước khi gửi
+        const rawBytes = await blob.arrayBuffer();
+        const uploadBlob = new Blob([rawBytes], { type: safeMime });
+
         const upForm = new FormData();
-        upForm.append('files', blob, safeName);
+        upForm.append('files', uploadBlob, safeName);
         const upRes = await fetch(`${API_URL}/gradio_api/upload`, {
           method: 'POST',
           body: upForm,
