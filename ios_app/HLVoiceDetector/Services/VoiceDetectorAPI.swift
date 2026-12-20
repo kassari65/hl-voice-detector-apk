@@ -132,7 +132,8 @@ public struct VoiceDetectorAPI: Sendable {
                 if !dataStr.isEmpty && dataStr != "null" {
                     if let jsonData = dataStr.data(using: .utf8),
                        let obj = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any] {
-                        let msg = (obj["message"] as? String)
+                        let msg = (obj["error"] as? String)
+                            ?? (obj["message"] as? String)
                             ?? (obj["detail"] as? String)
                             ?? (obj["title"] as? String)
                         errorMessage = msg ?? dataStr

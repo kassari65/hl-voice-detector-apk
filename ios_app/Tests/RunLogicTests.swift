@@ -83,6 +83,27 @@ struct RunLogicTests {
             exit(1)
         }
 
+        // 4b. Gradio 5 {"error": "..."} payload parsing
+        let gradioErrSSE = """
+        event: error
+        data: {"error": "Âm thanh hầu như im lặng (không thu được tiếng nói).", "duration": 10, "visible": true, "title": "Error"}
+
+        """
+        do {
+            _ = try VoiceDetectorAPI.parseGradioSSE(gradioErrSSE)
+            fputs("FAIL [gradioErrSSE]: expected error to be thrown\n", stderr)
+            exit(1)
+        } catch let err as VoiceDetectorError {
+            assertEqual(
+                err,
+                .serverError("Âm thanh hầu như im lặng (không thu được tiếng nói)."),
+                "SSE Gradio 5 error field extraction"
+            )
+        } catch {
+            fputs("FAIL [gradioErrSSE]: unexpected error type \(error)\n", stderr)
+            exit(1)
+        }
+
         // 5. Multipart body construction
         let payload = Data([0x52, 0x49, 0x46, 0x46])
         let body = VoiceDetectorAPI.buildMultipartBody(
