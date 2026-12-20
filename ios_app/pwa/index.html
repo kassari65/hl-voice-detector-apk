@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <title>HL Voice Detector</title>
+
+  <!-- iOS Home-Screen Fullscreen PWA Metadata -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HL Voice" />
+  <meta name="theme-color" content="#010f12" />
+  <meta name="format-detection" content="telephone=no" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
+  <link rel="manifest" href="./manifest.json" />
+
+  <style>
+    :root {
+      --bg: #010f12;
+      --btn-fill: #333c43;
+      --cyan: #22d3ee;
+      --ai: #fb7185;
+      --real: #34d399;
+      --uncertain: #fbbf24;
+      --sub: #9ca3af;
+      --muted: #6b7280;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg);
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow-x: hidden;
+      overscroll-behavior-y: none;
+    }
+
+    body {
+      position: relative;
+    }
+
+    .bg-glow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.035), transparent 62%);
+      transition: background 0.35s ease;
+      z-index: 0;
+    }
+    .bg-glow.recording {
+      background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.085), transparent 62%);
+    }
+    .bg-glow.analyzing {
+      background: radial-gradient(circle at 50% 45%, rgba(34, 211, 238, 0.11), transparent 62%);
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      min-height: 100dvh;
+      max-width: 430px;
+      margin: 0 auto;
+      padding-top: calc(env(safe-area-inset-top, 14px) + 10px);
+      padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 20px);
+      padding-left: 20px;
+      padding-right: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Install Banner (only shown in normal iOS Safari, auto-hidden in Home Screen App) */
+    .install-banner {
+      display: none;
+      width: 100%;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(34, 211, 238, 0.12);
+      border: 1px solid rgba(34, 211, 238, 0.30);
+      font-size: 12px;
+      line-height: 1.45;
+      color: #cffafe;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .install-banner.show {
+      display: flex;
+    }
+    .install-close {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      border: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      width: 100%;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .cancel-btn {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cancel-btn.show {
+      display: inline-flex;
+    }
+    .cancel-btn:active {
+      opacity: 0.72;
+    }
+    .top-actions {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .icon-btn {
+      position: relative;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.09);
+      color: rgba(255, 255, 255, 0.88);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .icon-btn:active {
+      transform: scale(0.93);
+    }
+    .history-dot {
+      display: none;
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--cyan);
+    }
+    .history-dot.show {
+      display: block;
+    }
+
+    /* Header */
+    .header {
+      width: 100%;
+      text-align: center;
+      z-index: 10;
+    }
+    .title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      color: #ffffff;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: var(--sub);
+      margin-top: 6px;
+      line-height: 1.45;
+      min-height: 20px;
+    }
+
+    /* Center Shazam Stage */
+    .center-stage {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 10px 0;
+      overflow: visible;
+      z-index: 1;
+    }
+    .stage-box {
+      position: relative;
+      width: 344px;
+      height: 344px;
+      overflow: visible;
+    }
+    .wave-ring,
+    .halo-disc {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1);
+      will-change: transform, opacity;
+    }
+    .wave-ring {
+      width: 216px;
+      height: 216px;
+      border: 1.5px solid #ffffff;
+      opacity: 0;
+    }
+    .shazam-btn {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 164px;
+      height: 164px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%) scale(1);
+      background-color: var(--btn-fill);
+      border: 1.8px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+      outline: none;
+      z-index: 10;
+      transition: border-color 0.2s ease;
+      will-change: transform;
+    }
+    .shazam-btn.active {
+      border-color: rgba(255, 255, 255, 0.78);
+    }
+    .shazam-btn.loading {
+      border-color: rgba(34, 211, 238, 0.78);
+      cursor: wait;
+    }
+    .logo-img {
+      width: 126px;
+      height: 126px;
+      object-fit: contain;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(1, 15, 18, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .loading-overlay.show {
+      display: flex;
+    }
+    .spinner {
+      width: 38px;
+      height: 38px;
+      border: 3.5px solid rgba(34, 211, 238, 0.25);
+      border-top-color: var(--cyan);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Footer */
+    .footer {
+      width: 100%;
+      max-width: 380px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 10;
+    }
+
+    /* 3 Shazam Sound Bars */
+    .sound-bars {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 26px;
+      margin-bottom: 10px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .sound-bars.show {
+      opacity: 1;
+    }
+    .sound-bar {
+      width: 5px;
+      height: 20px;
+      border-radius: 3px;
+      background: #ffffff;
+      transform: scaleY(0.45);
+      will-change: transform;
+    }
+    .sound-bars.analyzing .sound-bar {
+      background: var(--cyan);
+    }
+
+    /* Error Box */
+    .error-box {
+      display: none;
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 14px;
+      background: rgba(244, 63, 94, 0.14);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      color: #fda4af;
+      font-size: 13px;
+      text-align: center;
+      line-height: 1.45;
+      margin-bottom: 14px;
+    }
+    .error-box.show {
+      display: block;
+    }
+
+    /* Result Card */
+    .result-card {
+      display: none;
+      width: 100%;
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      margin-bottom: 16px;
+      text-align: left;
+    }
+    .result-card.show {
+      display: block;
+    }
+    .result-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .res-badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+    .res-conf {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #e5e7eb;
+    }
+    .res-model {
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 10px;
+    }
+    .res-source {
+      color: rgba(34, 211, 238, 0.88);
+      font-size: 11px;
+      font-weight: 500;
+      margin-top: 3px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .res-desc {
+      color: var(--sub);
+      font-size: 12.5px;
+      line-height: 1.5;
+      margin-top: 6px;
+    }
+    .prob-block {
+      margin-top: 12px;
+    }
+    .prob-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .prob-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.35);
+      overflow: hidden;
+    }
+    .prob-fill-ai {
+      height: 100%;
+      background: var(--ai);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+    .metric-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .metric-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.74);
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .disclaimer {
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 10px;
+      line-height: 1.4;
+    }
+
+    .action-text {
+      color: #d1d5db;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-align: center;
+    }
+    .action-text.active {
+      color: var(--cyan);
+    }
+    .mic-tip {
+      color: var(--muted);
+      font-size: 11.5px;
+      margin-top: 5px;
+      text-align: center;
+    }
+    .upload-btn {
+      margin-top: 16px;
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #e5e7eb;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .upload-btn:active:not(:disabled) {
+      background: rgba(255, 255, 255, 0.13);
+    }
+    .upload-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Native-style iOS Bottom Sheet Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal-backdrop.show {
+      display: flex;
+    }
+    .sheet {
+      width: 100%;
+      max-width: 440px;
+      max-height: 82dvh;
+      background: #07191f;
+      border-top-left-radius: 22px;
+      border-top-right-radius: 22px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 16px 18px calc(env(safe-area-inset-bottom, 16px) + 18px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .sheet-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .sheet-btn {
+      background: none;
+      border: none;
+      color: var(--cyan);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+    .sheet-btn.danger {
+      color: var(--ai);
+    }
+    .sheet-body {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .history-empty {
+      text-align: center;
+      color: var(--sub);
+      font-size: 13px;
+      padding: 36px 16px;
+      line-height: 1.5;
+    }
+    .history-item {
+      width: 100%;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: #ffffff;
+      cursor: pointer;
+    }
+    .history-item:active {
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .hist-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 210px;
+    }
+    .hist-meta {
+      font-size: 11.5px;
+      color: var(--sub);
+      margin-top: 3px;
+    }
+    .hist-score {
+      text-align: right;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .field-label {
+      display: block;
+      font-size: 12px;
+      color: var(--sub);
+      margin-bottom: 6px;
+    }
+    .url-input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #ffffff;
+      font-size: 13px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      outline: none;
+    }
+    .url-input:focus {
+      border-color: var(--cyan);
+    }
+    .settings-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .btn-secondary {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e5e7eb;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: none;
+      background: var(--cyan);
+      color: #010f12;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .conn-status {
+      font-size: 12px;
+      margin-top: 8px;
+      min-height: 18px;
+    }
+    .info-box {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      line-height: 1.7;
+      color: var(--sub);
+    }
+    .info-box strong {
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div id="bgGlow" class="bg-glow"></div>
+
+  <div class="app-shell">
+    <!-- Smart iOS Add-to-Home-Screen Tip -->
+    <div id="installBanner" class="install-banner">
+      <span>📲 <strong>Cài làm App iPhone:</strong> Bấm nút <strong>Chia sẻ (⬆)</strong> dưới Safari → <strong>Thêm vào MH chính</strong></span>
+      <button id="installClose" class="install-close" type="button" aria-label="Đóng">✕</button>
+    </div>
+
+    <!-- Top Bar -->
+    <div class="top-bar">
+      <button id="cancelBtn" class="cancel-btn" type="button">
+        <span>✕</span>
+        <span>Cancel</span>
+      </button>
+
+      <div class="top-actions">
+        <button id="historyBtn" class="icon-btn" type="button" aria-label="Lịch sử phân tích">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+          <span id="historyDot" class="history-dot"></span>
+        </button>
+
+        <button id="settingsBtn" class="icon-btn" type="button" aria-label="Cài đặt">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Header -->
+    <header class="header">
+      <h1 class="title">Nhận Diện Giọng Người &amp; AI</h1>
+      <p id="subStatus" class="subtitle">Chạm nút logo để bắt đầu phân tích</p>
+    </header>
+
+    <!-- Center Stage -->
+    <main class="center-stage">
+      <div class="stage-box">
+        <div id="wave0" class="wave-ring"></div>
+        <div id="wave1" class="wave-ring"></div>
+
+        <div id="disc0" class="halo-disc" style="width:344px;height:344px;"></div>
+        <div id="disc1" class="halo-disc" style="width:280px;height:280px;"></div>
+        <div id="disc2" class="halo-disc" style="width:216px;height:216px;"></div>
+
+        <button id="hlBtn" type="button" class="shazam-btn" aria-label="Ghi âm và phân tích">
+          <img id="hlLogo" class="logo-img" src="./logo_hl_master.png" alt="HL Logo" />
+          <div id="loadingOverlay" class="loading-overlay">
+            <div class="spinner"></div>
+          </div>
+        </button>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div id="soundBars" class="sound-bars">
+        <div id="bar0" class="sound-bar"></div>
+        <div id="bar1" class="sound-bar"></div>
+        <div id="bar2" class="sound-bar"></div>
+      </div>
+
+      <div id="errorBox" class="error-box"></div>
+
+      <div id="resultCard" class="result-card">
+        <div class="result-top">
+          <span id="resBadge" class="res-badge"></span>
+          <span id="resConf" class="res-conf"></span>
+        </div>
+        <div id="resModel" class="res-model">Wav2Vec2-XLS-R + SA + AASIST + HEM</div>
+        <div id="resSource" class="res-source"></div>
+        <div id="resDesc" class="res-desc"></div>
+
+        <div class="prob-block">
+          <div class="prob-labels">
+            <span id="probAiTxt" style="color:#fb7185;">AI: 0%</span>
+            <span id="probRealTxt" style="color:#34d399;">Người thật: 0%</span>
+          </div>
+          <div class="prob-track">
+            <div id="probAiBar" class="prob-fill-ai" style="width:0%;"></div>
+          </div>
+        </div>
+
+        <div id="metricChips" class="metric-chips"></div>
+
+        <div class="disclaimer">Ước lượng của mô hình, không phải kết luận tuyệt đối.</div>
+      </div>
+
+      <p id="actionText" class="action-text">CHẠM ĐỂ BẮT ĐẦU GHI ÂM</p>
+      <p id="micTip" class="mic-tip">Nói gần micro hoặc chọn file ghi âm để kiểm tra</p>
+
+      <input
+        id="fileInput"
+        type="file"
+        accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.opus"
+        hidden
+      />
+      <button id="uploadBtn" type="button" class="upload-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="17 8 12 3 7 8" />
+          <line x1="12" y1="3" x2="12" y2="15" />
+        </svg>
+        <span>Chọn file âm thanh (.wav, .mp3, .m4a)</span>
+      </button>
+    </footer>
+  </div>
+
+  <!-- History Modal -->
+  <div id="historyModal" class="modal-backdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <button id="clearHistoryBtn" class="sheet-btn danger" type="button">Xóa hết</button>
+        <div class="sheet-title">Lịch sử phân tích</div>
+        <button id="closeHistoryBtn" class="sheet-btn" type="button">Đóng</button>
+      </div>
+      <div id="historyList" class="sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <button id="closeSettingsBtn" class="sheet-btn" type="button" style="color:#9ca3af;">Hủy</button>
+        <div class="sheet-title">Cài đặt máy chủ</div>
+        <button id="saveSettingsBtn" class="sheet-btn" type="button">Lưu</button>
+      </div>
+      <div class="sheet-body">
+        <label class="field-label" for="apiUrlInput">URL Máy chủ AI (Gradio 5 / FastAPI)</label>
+        <input id="apiUrlInput" class="url-input" type="url" autocomplete="off" autocorrect="off" autocapitalize="off" />
+
+        <div class="settings-actions">
+          <button id="testConnBtn" class="btn-primary" type="button">Kiểm tra kết nối</button>
+          <button id="resetUrlBtn" class="btn-secondary" type="button">Mặc định HF</button>
+        </div>
+        <div id="connStatus" class="conn-status"></div>
+
+        <div class="info-box">
+          <div><strong>Mô hình:</strong> Wav2Vec2-XLS-R + SA + AASIST + HEM (v3)</div>
+          <div><strong>Hiệu chỉnh:</strong> Platt Scaling (Unseen EER 5.26%, AUC 0.9899)</div>
+          <div><strong>Thu âm iPhone:</strong> WAV Linear PCM 16 kHz Mono 16-bit</div>
+          <div><strong>Cài đặt:</strong> Không cần USB · Chạy trực tiếp trên iOS</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_API_URL = 'https://uwscarlett-hl-voice-detector.hf.space';
+    const STORAGE_URL_KEY = 'hl_voice_pwa_api_url_v1';
+    const STORAGE_HISTORY_KEY = 'hl_voice_pwa_history_v1';
+    const TARGET_SR = 16000;
+
+    const HALO_SPECS = [
+      { el: document.getElementById('disc0'), activeAlpha: 0.12, idleAlpha: 0.035, delay: 0.34, pulseMax: 1.05, voiceBoost: 0.11 },
+      { el: document.getElementById('disc1'), activeAlpha: 0.20, idleAlpha: 0.055, delay: 0.17, pulseMax: 1.06, voiceBoost: 0.09 },
+      { el: document.getElementById('disc2'), activeAlpha: 0.28, idleAlpha: 0.075, delay: 0.00, pulseMax: 1.07, voiceBoost: 0.07 },
+    ];
+    const WAVE_ELS = [document.getElementById('wave0'), document.getElementById('wave1')];
+    const BAR_ELS = [document.getElementById('bar0'), document.getElementById('bar1'), document.getElementById('bar2')];
+
+    const LABEL_META = {
+      ai: {
+        badge: 'PHÁT HIỆN: GIỌNG AI (DEEPFAKE)',
+        short: 'Giọng AI',
+        color: '#fb7185',
+        bg: 'rgba(244, 63, 94, 0.18)',
+        border: 'rgba(244, 63, 94, 0.38)',
+        defaultDesc: 'Phát hiện dấu vết tổng hợp nơ-ron / vocoder trong tín hiệu giọng nói.',
+      },
+      real: {
+        badge: 'XÁC THỰC: GIỌNG NGƯỜI THẬT (REAL)',
+        short: 'Người thật',
+        color: '#34d399',
+        bg: 'rgba(16, 185, 129, 0.18)',
+        border: 'rgba(16, 185, 129, 0.38)',
+        defaultDesc: 'Đặc trưng phổ âm học tự nhiên, không ghi nhận bất thường tổng hợp AI.',
+      },
+      uncertain: {
+        badge: 'CẢNH BÁO: KHÔNG CHẮC CHẮN',
+        short: 'Không chắc chắn',
+        color: '#fbbf24',
+        bg: 'rgba(245, 158, 11, 0.18)',
+        border: 'rgba(245, 158, 11, 0.38)',
+        defaultDesc: 'Âm thanh quá ngắn, nhiều tạp âm hoặc nằm sát ngưỡng phân loại. Hãy thử thu lại rõ hơn.',
+      },
+    };
+
+    // DOM elements
+    const bgGlow = document.getElementById('bgGlow');
+    const installBanner = document.getElementById('installBanner');
+    const installClose = document.getElementById('installClose');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const historyBtn = document.getElementById('historyBtn');
+    const historyDot = document.getElementById('historyDot');
+    const settingsBtn = document.getElementById('settingsBtn');
+    const subStatus = document.getElementById('subStatus');
+    const hlBtn = document.getElementById('hlBtn');
+    const hlLogo = document.getElementById('hlLogo');
+    const loadingOverlay = document.getElementById('loadingOverlay');
+    const soundBars = document.getElementById('soundBars');
+    const errorBox = document.getElementById('errorBox');
+    const resultCard = document.getElementById('resultCard');
+    const resBadge = document.getElementById('resBadge');
+    const resConf = document.getElementById('resConf');
+    const resModel = document.getElementById('resModel');
+    const resSource = document.getElementById('resSource');
+    const resDesc = document.getElementById('resDesc');
+    const probAiTxt = document.getElementById('probAiTxt');
+    const probRealTxt = document.getElementById('probRealTxt');
+    const probAiBar = document.getElementById('probAiBar');
+    const metricChips = document.getElementById('metricChips');
+    const actionText = document.getElementById('actionText');
+    const micTip = document.getElementById('micTip');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const fileInput = document.getElementById('fileInput');
+
+    // Modals
+    const historyModal = document.getElementById('historyModal');
+    const historyList = document.getElementById('historyList');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+    const closeHistoryBtn = document.getElementById('closeHistoryBtn');
+    const settingsModal = document.getElementById('settingsModal');
+    const apiUrlInput = document.getElementById('apiUrlInput');
+    const testConnBtn = document.getElementById('testConnBtn');
+    const resetUrlBtn = document.getElementById('resetUrlBtn');
+    const connStatus = document.getElementById('connStatus');
+    const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+
+    // App State
+    let apiBaseUrl = (localStorage.getItem(STORAGE_URL_KEY) || DEFAULT_API_URL).trim().replace(/\/+$/, '');
+    let historyItems = loadHistory();
+    let isRecording = false;
+    let isLoading = false;
+    let isPressed = false;
+    let audioLevel = 0;
+    let targetLevel = 0;
+    let recStartTime = 0;
+    let secTimer = null;
+    let slowTimer = null;
+    let abortCtrl = null;
+    let reqSeq = 0;
+
+    // Web Audio WAV Recorder State (100% iOS Safari & Standalone PWA compatible)
+    let audioCtx = null;
+    let micStream = null;
+    let sourceNode = null;
+    let processorNode = null;
+    let zeroGainNode = null;
+    let pcmChunks = [];
+    let inputSampleRate = 48000;
+
+    // Register Service Worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    // Show Add-to-Home-Screen guide only on non-standalone iOS Safari
+    const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (isIOS && !isStandalone && !sessionStorage.getItem('hl_install_dismissed')) {
+      installBanner.classList.add('show');
+    }
+    installClose.addEventListener('click', () => {
+      installBanner.classList.remove('show');
+      sessionStorage.setItem('hl_install_dismissed', '1');
+    });
+
+    // Auto wake-up Hugging Face Space on launch
+    function wakeUpServer() {
+      if (!apiBaseUrl) return;
+      fetch(`${apiBaseUrl}/gradio_api/info`).catch(() => {});
+    }
+    wakeUpServer();
+    updateHistoryDot();
+
+    // 60fps Shazam Visual Stage Loop
+    function renderStageFrame(tsMs) {
+      const now = tsMs / 1000;
+      const isLive = isRecording || isLoading;
+      const rgb = isLoading ? '34, 211, 238' : '255, 255, 255';
+
+      audioLevel = isRecording
+        ? audioLevel * 0.72 + targetLevel * 0.28
+        : audioLevel * 0.85;
+
+      // 2 Outer Expanding Waves
+      WAVE_ELS.forEach((el, idx) => {
+        if (!isLive) {
+          el.style.opacity = '0';
+          return;
+        }
+        const dur = isLoading ? 2.8 : 2.4;
+        const progress = ((now + idx * (dur / 2)) % dur) / dur;
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const scale = 1 + eased * 2.45;
+        let op = 0;
+        if (progress < 0.14) op = (progress / 0.14) * 0.34;
+        else if (progress < 0.65) op = 0.34 + ((progress - 0.14) / 0.51) * (0.16 - 0.34);
+        else op = Math.max(0, 0.16 * (1 - (progress - 0.65) / 0.35));
+
+        el.style.borderColor = `rgb(${rgb})`;
+        el.style.opacity = op.toFixed(3);
+        el.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+      });
+
+      // 3 Concentric Halo Discs
+      HALO_SPECS.forEach((spec) => {
+        const cycle = isLoading ? 2.5 : 1.9;
+        const pulse = isLive
+          ? 1 + ((Math.sin(((now - spec.delay) / cycle) * Math.PI * 2) + 1) * 0.5) * (spec.pulseMax - 1)
+          : 1;
+        const voice = 1 + (isRecording ? audioLevel * spec.voiceBoost : 0);
+        const alpha = isLive ? spec.activeAlpha : spec.idleAlpha;
+
+        spec.el.style.backgroundColor = `rgba(${rgb}, ${alpha})`;
+        spec.el.style.transform = `translate(-50%, -50%) scale(${(pulse * voice).toFixed(4)})`;
+      });
+
+      // Center Button Scale
+      const btnScale = (isPressed ? 0.94 : 1.0) * (1 + (isRecording ? audioLevel * 0.05 : 0));
+      hlBtn.style.transform = `translate(-50%, -50%) scale(${btnScale.toFixed(4)})`;
+
+      // 3 Sound Bars
+      if (isLive) {
+        const delays = [0, 0.14, 0.28];
+        const period = isLoading ? 1.04 : 0.64;
+        const boost = 0.82 + (isRecording ? audioLevel * 0.50 : 0.12);
+        BAR_ELS.forEach((bar, idx) => {
+          const wave = (Math.sin(((now - delays[idx]) / period) * Math.PI * 2) + 1) * 0.5;
+          const sy = Math.min(1.35, (0.38 + wave * 0.62) * boost);
+          bar.style.transform = `scaleY(${sy.toFixed(3)})`;
+        });
+      }
+
+      requestAnimationFrame(renderStageFrame);
+    }
+    requestAnimationFrame(renderStageFrame);
+
+    // Helpers
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function normalizeLabel(raw) {
+      const k = String(raw || '').trim().toLowerCase();
+      if (k === 'ai' || k === 'ai_deepfake' || k === 'fake' || k === 'spoof') return 'ai';
+      if (k === 'real' || k === 'human_real' || k === 'human' || k === 'bonafide') return 'real';
+      return 'uncertain';
+    }
+
+    function sanitizeFilename(name, mimeType) {
+      const clean = String(name || '').trim();
+      const extMatch = clean.match(/\.([a-zA-Z0-9]{2,5})$/);
+      let ext = extMatch ? extMatch[1].toLowerCase() : '';
+      if (!ext) {
+        const m = String(mimeType || '').toLowerCase();
+        if (m.includes('wav')) ext = 'wav';
+        else if (m.includes('mpeg') || m.includes('mp3')) ext = 'mp3';
+        else if (m.includes('ogg') || m.includes('opus')) ext = 'ogg';
+        else if (m.includes('flac')) ext = 'flac';
+        else if (m.includes('aac')) ext = 'aac';
+        else ext = 'm4a';
+      }
+      const stem = clean
+        .replace(/\.[^.]+$/, '')
+        .replace(/[^a-zA-Z0-9_-]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 48);
+      return `${stem || 'audio'}.${ext}`;
+    }
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.classList.add('show');
+    }
+
+    function clearError() {
+      errorBox.textContent = '';
+      errorBox.classList.remove('show');
+    }
+
+    function syncUIState() {
+      bgGlow.classList.toggle('recording', isRecording);
+      bgGlow.classList.toggle('analyzing', isLoading);
+      cancelBtn.classList.toggle('show', isRecording || isLoading);
+      hlBtn.classList.toggle('active', isRecording);
+      hlBtn.classList.toggle('loading', isLoading);
+      hlBtn.disabled = isLoading;
+      uploadBtn.disabled = isRecording || isLoading;
+      hlLogo.style.opacity = isLoading ? '0.3' : '1';
+      loadingOverlay.classList.toggle('show', isLoading);
+      soundBars.classList.toggle('show', isRecording || isLoading);
+      soundBars.classList.toggle('analyzing', isLoading);
+
+      if (isRecording) {
+        actionText.textContent = 'CHẠM LẠI ĐỂ DỪNG & PHÂN TÍCH';
+        actionText.classList.add('active');
+        micTip.textContent = 'Khuyên nói rõ 3–6 giây rồi chạm lại vào logo';
+      } else if (isLoading) {
+        actionText.textContent = 'ĐANG KẾT NỐI MÁY CHỦ AI...';
+        actionText.classList.add('active');
+        micTip.textContent = 'Nói gần micro hoặc chọn file ghi âm để kiểm tra';
+      } else {
+        actionText.textContent = resultCard.classList.contains('show')
+          ? 'CHẠM LOGO ĐỂ GHI ÂM LẠI'
+          : 'CHẠM ĐỂ BẮT ĐẦU GHI ÂM';
+        actionText.classList.remove('active');
+        micTip.textContent = 'Nói gần micro hoặc chọn file ghi âm để kiểm tra';
+      }
+    }
+
+    // Downsample Float32Array to 16kHz and encode standard 16-bit PCM Mono WAV
+    function encodeWav16kMono(chunks, srcSampleRate) {
+      let totalLen = 0;
+      for (const c of chunks) totalLen += c.length;
+      const merged = new Float32Array(totalLen);
+      let offset = 0;
+      for (const c of chunks) {
+        merged.set(c, offset);
+        offset += c.length;
+      }
+
+      let samples;
+      if (srcSampleRate === TARGET_SR) {
+        samples = merged;
+      } else {
+        const ratio = srcSampleRate / TARGET_SR;
+        const newLen = Math.max(1, Math.round(merged.length / ratio));
+        samples = new Float32Array(newLen);
+        for (let i = 0; i < newLen; i++) {
+          const start = Math.floor(i * ratio);
+          const end = Math.min(merged.length, Math.floor((i + 1) * ratio));
+          if (end <= start) {
+            samples[i] = merged[Math.min(start, merged.length - 1)] || 0;
+          } else {
+            let sum = 0;
+            for (let j = start; j < end; j++) sum += merged[j];
+            samples[i] = sum / (end - start);
+          }
+        }
+      }
+
+      const dataBytes = samples.length * 2;
+      const buffer = new ArrayBuffer(44 + dataBytes);
+      const view = new DataView(buffer);
+
+      function writeStr(pos, str) {
+        for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i));
+      }
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataBytes, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);           // PCM chunk size
+      view.setUint16(20, 1, true);            // PCM format
+      view.setUint16(22, 1, true);            // Mono
+      view.setUint32(24, TARGET_SR, true);    // 16000 Hz
+      view.setUint32(28, TARGET_SR * 2, true);// Byte rate
+      view.setUint16(32, 2, true);            // Block align
+      view.setUint16(34, 16, true);           // 16-bit
+      writeStr(36, 'data');
+      view.setUint32(40, dataBytes, true);
+
+      let ptr = 44;
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(ptr, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        ptr += 2;
+      }
+
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    function teardownRecorder() {
+      if (secTimer) { clearInterval(secTimer); secTimer = null; }
+      try { if (processorNode) processorNode.disconnect(); } catch {}
+      try { if (sourceNode) sourceNode.disconnect(); } catch {}
+      try { if (zeroGainNode) zeroGainNode.disconnect(); } catch {}
+      if (micStream) {
+        micStream.getTracks().forEach((t) => t.stop());
+      }
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+      }
+      processorNode = null;
+      sourceNode = null;
+      zeroGainNode = null;
+      micStream = null;
+      audioCtx = null;
+      targetLevel = 0;
+      isRecording = false;
+    }
+
+    async function startRecording() {
+      clearError();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showError('Trình duyệt không hỗ trợ ghi âm. Hãy mở bằng Safari trên iPhone qua kết nối HTTPS.');
+        return;
+      }
+
+      // Tạo AudioContext đồng bộ ngay trong sự kiện chạm để iOS Safari cho phép ghi âm
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+
+      try {
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              channelCount: 1,
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: true,
+            },
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
+
+        if (ctx.state === 'suspended') {
+          await ctx.resume();
+        }
+
+        audioCtx = ctx;
+        micStream = stream;
+        inputSampleRate = ctx.sampleRate || 48000;
+        pcmChunks = [];
+
+        sourceNode = ctx.createMediaStreamSource(stream);
+        processorNode = ctx.createScriptProcessor(4096, 1, 1);
+        zeroGainNode = ctx.createGain();
+        zeroGainNode.gain.value = 0;
+
+        processorNode.onaudioprocess = (ev) => {
+          if (!isRecording) return;
+          const ch = ev.inputBuffer.getChannelData(0);
+          pcmChunks.push(new Float32Array(ch));
+
+          let sumSq = 0;
+          for (let i = 0; i < ch.length; i++) sumSq += ch[i] * ch[i];
+          const rms = Math.sqrt(sumSq / ch.length + 1e-12);
+          const db = 20 * Math.log10(rms);
+          targetLevel = Math.max(0.06, Math.min(1, (db + 55) / 45));
+        };
+
+        sourceNode.connect(processorNode);
+        processorNode.connect(zeroGainNode);
+        zeroGainNode.connect(ctx.destination);
+
+        resultCard.classList.remove('show');
+        isRecording = true;
+        recStartTime = Date.now();
+        subStatus.textContent = 'Đang lắng nghe (00:00) — Sóng rung theo giọng nói';
+        secTimer = setInterval(() => {
+          const sec = (Date.now() - recStartTime) / 1000;
+          subStatus.textContent = `Đang lắng nghe (${formatTime(sec)}) — Sóng rung theo giọng nói`;
+        }, 250);
+        syncUIState();
+      } catch (err) {
+        ctx.close().catch(() => {});
+        teardownRecorder();
+        syncUIState();
+        if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+          showError('Cần cấp quyền Micro cho Safari / HL Voice trong Cài đặt iPhone để ghi âm.');
+        } else {
+          showError(`Không khởi động được micro: ${err?.message || 'Lỗi thiết bị'}`);
+        }
+      }
+    }
+
+    async function stopAndAnalyzeRecording() {
+      const elapsedSec = (Date.now() - recStartTime) / 1000;
+      const chunks = pcmChunks;
+      const sr = inputSampleRate;
+      pcmChunks = [];
+      teardownRecorder();
+      syncUIState();
+
+      if (elapsedSec < 0.5 || chunks.length === 0) {
+        subStatus.textContent = 'Chạm nút logo để bắt đầu phân tích';
+        showError('Đoạn ghi âm quá ngắn (< 0.5 giây). Hãy nói rõ tối thiểu 2–4 giây để phân tích chính xác.');
+        return;
+      }
+
+      const wavBlob = encodeWav16kMono(chunks, sr);
+      const now = new Date();
+      const label = `Ghi âm ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+      await analyzeAudioBlob(wavBlob, 'recording.wav', label, 'microphone');
+    }
+
+    function cancelAction() {
+      if (isRecording) {
+        pcmChunks = [];
+        teardownRecorder();
+        clearError();
+        subStatus.textContent = 'Chạm nút logo để bắt đầu phân tích';
+        syncUIState();
+        return;
+      }
+      if (isLoading) {
+        reqSeq += 1;
+        if (abortCtrl) { abortCtrl.abort(); abortCtrl = null; }
+        if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
+        isLoading = false;
+        clearError();
+        subStatus.textContent = 'Chạm nút logo để bắt đầu phân tích';
+        syncUIState();
+      }
+    }
+
+    // Gradio 5 SSE Parser
+    function parseGradioSSE(sseText) {
+      const blocks = String(sseText || '').split(/\r?\n\r?\n/);
+      let completeData = null;
+      let errorMsg = null;
+
+      for (const block of blocks) {
+        let evName = '';
+        const dataLines = [];
+        for (const line of block.split(/\r?\n/)) {
+          if (line.startsWith('event:')) evName = line.slice(6).trim();
+          else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+        }
+        const dataStr = dataLines.join('\n');
+        if (evName === 'complete' && dataStr) {
+          completeData = JSON.parse(dataStr);
+        } else if (evName === 'error') {
+          if (dataStr && dataStr !== 'null') {
+            try {
+              const p = JSON.parse(dataStr);
+              errorMsg = p?.message || p?.detail || dataStr;
+            } catch {
+              errorMsg = dataStr;
+            }
+          } else {
+            errorMsg = 'Server trả về lỗi khi phân tích âm thanh.';
+          }
+        }
+      }
+
+      if (errorMsg) {
+        if (/quota|zerogpu/i.test(errorMsg)) {
+          throw new Error('ZeroGPU tạm hết lượt GPU miễn phí cho IP hiện tại. Hãy thử lại sau ít phút hoặc đổi Wi-Fi/4G.');
+        }
+        throw new Error(errorMsg);
+      }
+
+      if (!completeData) {
+        throw new Error('Không nhận được kết quả từ Space (có thể server đang ngủ, hãy thử bấm lại).');
+      }
+
+      if (Array.isArray(completeData)) {
+        const obj = completeData.find((x) => x && typeof x === 'object' && ('label' in x || 'prob_ai' in x));
+        return obj || completeData[0];
+      }
+      return completeData;
+    }
+
+    async function analyzeAudioBlob(blob, rawFilename, displayName, sourceKind) {
+      const cleanUrl = (apiBaseUrl || '').trim().replace(/\/+$/, '');
+      if (!cleanUrl) {
+        showError('Chưa cấu hình URL máy chủ. Vào biểu tượng Cài đặt để nhập.');
+        return;
+      }
+      if (!blob || blob.size === 0) {
+        showError('File âm thanh bị rỗng (0 bytes).');
+        return;
+      }
+
+      const myReq = ++reqSeq;
+      const controller = new AbortController();
+      abortCtrl = controller;
+
+      clearError();
+      resultCard.classList.remove('show');
+      isLoading = true;
+      subStatus.textContent = 'Đang phân tích phổ âm học Wav2Vec2 + AASIST...';
+      syncUIState();
+
+      if (slowTimer) clearTimeout(slowTimer);
+      slowTimer = setTimeout(() => {
+        if (isLoading && myReq === reqSeq) {
+          subStatus.textContent = 'Server Hugging Face đang đánh thức & nạp model (~30–60s lần đầu)...';
+        }
+      }, 8000);
+
+      try {
+        const safeName = sanitizeFilename(rawFilename, blob.type);
+        const safeMime = blob.type || (safeName.endsWith('.wav') ? 'audio/wav' : 'audio/mp4');
+
+        // Bước 1: Thử Gradio 5 API (/gradio_api/upload)
+        const upForm = new FormData();
+        upForm.append('files', blob, safeName);
+        const upRes = await fetch(`${cleanUrl}/gradio_api/upload`, {
+          method: 'POST',
+          body: upForm,
+          signal: controller.signal,
+        });
+
+        let data = null;
+        if (upRes.status === 404) {
+          // Dự phòng FastAPI /predict (server local)
+          const fForm = new FormData();
+          fForm.append('file', blob, safeName);
+          const fRes = await fetch(`${cleanUrl}/predict`, {
+            method: 'POST',
+            body: fForm,
+            signal: controller.signal,
+          });
+          if (!fRes.ok) {
+            const raw = await fRes.text().catch(() => '');
+            throw new Error(`Server trả về lỗi ${fRes.status}${raw ? `: ${raw.slice(0, 120)}` : ''}`);
+          }
+          data = await fRes.json();
+        } else {
+          if (!upRes.ok) {
+            throw new Error(`Lỗi upload file lên Space (HTTP ${upRes.status}).`);
+          }
+          const uploaded = await upRes.json();
+          const serverPath = Array.isArray(uploaded) ? uploaded[0] : null;
+          if (!serverPath) throw new Error('Space không trả về đường dẫn file sau khi upload.');
+
+          const callRes = await fetch(`${cleanUrl}/gradio_api/call/predict`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              data: [
+                {
+                  path: serverPath,
+                  orig_name: safeName,
+                  mime_type: safeMime,
+                  meta: { _type: 'gradio.FileData' },
+                },
+              ],
+            }),
+          });
+          if (!callRes.ok) throw new Error(`Không gọi được API phân tích (HTTP ${callRes.status}).`);
+          const { event_id } = await callRes.json();
+          if (!event_id) throw new Error('Không nhận được mã tác vụ (event_id) từ Space.');
+
+          const sseRes = await fetch(`${cleanUrl}/gradio_api/call/predict/${event_id}`, {
+            signal: controller.signal,
+          });
+          if (!sseRes.ok) throw new Error(`Lỗi đọc kết quả từ Space (HTTP ${sseRes.status}).`);
+          data = parseGradioSSE(await sseRes.text());
+        }
+
+        if (myReq !== reqSeq || controller.signal.aborted) return;
+
+        displayResult(data, displayName);
+        saveHistoryEntry({
+          id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          createdAt: Date.now(),
+          sourceKind,
+          sourceName: displayName,
+          result: data,
+        });
+      } catch (err) {
+        if (myReq !== reqSeq || controller.signal.aborted || err?.name === 'AbortError') return;
+        subStatus.textContent = 'Chạm nút logo để bắt đầu phân tích';
+        showError(err?.message || 'Không kết nối được tới máy chủ AI.');
+      } finally {
+        if (abortCtrl === controller) abortCtrl = null;
+        if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
+        if (myReq === reqSeq) {
+          isLoading = false;
+          syncUIState();
+        }
+      }
+    }
+
+    function displayResult(data, sourceName) {
+      const key = normalizeLabel(data?.label);
+      const meta = LABEL_META[key];
+
+      const probAi = typeof data?.prob_ai === 'number'
+        ? Math.max(0, Math.min(1, data.prob_ai))
+        : typeof data?.prob_real === 'number'
+        ? 1 - Math.max(0, Math.min(1, data.prob_real))
+        : 0.5;
+      const probReal = typeof data?.prob_real === 'number'
+        ? Math.max(0, Math.min(1, data.prob_real))
+        : 1 - probAi;
+
+      const conf = key === 'real'
+        ? (probReal * 100).toFixed(1)
+        : key === 'ai'
+        ? (probAi * 100).toFixed(1)
+        : (Math.max(probAi, probReal) * 100).toFixed(1);
+
+      resBadge.textContent = meta.badge;
+      resBadge.style.color = meta.color;
+      resBadge.style.background = meta.bg;
+      resBadge.style.border = `1px solid ${meta.border}`;
+      resConf.textContent = `${conf}%`;
+      resModel.textContent = data?.model_name || 'Wav2Vec2-XLS-R + SA + AASIST + HEM';
+      resSource.textContent = sourceName ? `Nguồn: ${sourceName}` : '';
+      resSource.style.display = sourceName ? 'block' : 'none';
+      resDesc.textContent = data?.explanation || meta.defaultDesc;
+      probAiTxt.textContent = `AI: ${(probAi * 100).toFixed(1)}%`;
+      probRealTxt.textContent = `Người thật: ${(probReal * 100).toFixed(1)}%`;
+      probAiBar.style.width = `${Math.round(probAi * 100)}%`;
+
+      metricChips.innerHTML = '';
+      if (typeof data?.duration_sec === 'number') {
+        const c = document.createElement('span');
+        c.className = 'metric-chip';
+        c.textContent = `⏱ ${data.duration_sec.toFixed(1)}s`;
+        metricChips.appendChild(c);
+      }
+      if (typeof data?.num_windows === 'number') {
+        const c = document.createElement('span');
+        c.className = 'metric-chip';
+        c.textContent = `◫ ${data.num_windows} cửa sổ`;
+        metricChips.appendChild(c);
+      }
+      if (typeof data?.inference_ms === 'number') {
+        const c = document.createElement('span');
+        c.className = 'metric-chip';
+        c.textContent = `⚡ ${data.inference_ms} ms`;
+        metricChips.appendChild(c);
+      }
+
+      resultCard.classList.add('show');
+      subStatus.textContent = 'Đã hoàn thành phân tích âm học AI';
+      syncUIState();
+    }
+
+    // History Persistence
+    function loadHistory() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistoryEntry(entry) {
+      historyItems.unshift(entry);
+      if (historyItems.length > 40) historyItems = historyItems.slice(0, 40);
+      try {
+        localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(historyItems));
+      } catch {}
+      updateHistoryDot();
+    }
+
+    function updateHistoryDot() {
+      historyDot.classList.toggle('show', historyItems.length > 0);
+    }
+
+    function renderHistoryList() {
+      if (!historyItems.length) {
+        historyList.innerHTML = '<div class="history-empty">Chưa có lịch sử phân tích.<br/>Các kết quả thu âm hoặc kiểm tra file sẽ tự động lưu tại đây.</div>';
+        clearHistoryBtn.style.visibility = 'hidden';
+        return;
+      }
+      clearHistoryBtn.style.visibility = 'visible';
+      historyList.innerHTML = '';
+      for (const item of historyItems) {
+        const key = normalizeLabel(item.result?.label);
+        const meta = LABEL_META[key];
+        const probAi = typeof item.result?.prob_ai === 'number' ? item.result.prob_ai : 0.5;
+        const probReal = typeof item.result?.prob_real === 'number' ? item.result.prob_real : 1 - probAi;
+        const conf = key === 'real' ? probReal * 100 : key === 'ai' ? probAi * 100 : Math.max(probAi, probReal) * 100;
+        const d = new Date(item.createdAt);
+        const timeStr = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'history-item';
+        btn.innerHTML = `
+          <div>
+            <div class="hist-name">${item.sourceKind === 'microphone' ? '🎙 ' : '📄 '}${escapeHtml(item.sourceName || 'Âm thanh')}</div>
+            <div class="hist-meta"><span style="color:${meta.color};font-weight:700;">${meta.short}</span> • ${timeStr}</div>
+          </div>
+          <div class="hist-score">
+            <div style="font-size:14px;font-weight:700;">${conf.toFixed(1)}%</div>
+            <div style="font-size:10.5px;color:#9ca3af;">AI ${Math.round(probAi * 100)}%</div>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          clearError();
+          displayResult(item.result, item.sourceName);
+          historyModal.classList.remove('show');
+        });
+        historyList.appendChild(btn);
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // Event Listeners
+    hlBtn.addEventListener('pointerdown', () => { isPressed = true; });
+    hlBtn.addEventListener('pointerup', () => { isPressed = false; });
+    hlBtn.addEventListener('pointercancel', () => { isPressed = false; });
+    hlBtn.addEventListener('pointerleave', () => { isPressed = false; });
+
+    hlBtn.addEventListener('click', () => {
+      if (isLoading) return;
+      if (!isRecording) startRecording();
+      else stopAndAnalyzeRecording();
+    });
+
+    cancelBtn.addEventListener('click', cancelAction);
+
+    uploadBtn.addEventListener('click', () => {
+      if (isRecording || isLoading) return;
+      fileInput.value = '';
+      fileInput.click();
+    });
+
+    fileInput.addEventListener('change', async (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      await analyzeAudioBlob(file, file.name, file.name, 'file');
+    });
+
+    // History Modal events
+    historyBtn.addEventListener('click', () => {
+      renderHistoryList();
+      historyModal.classList.add('show');
+    });
+    closeHistoryBtn.addEventListener('click', () => historyModal.classList.remove('show'));
+    historyModal.addEventListener('click', (e) => {
+      if (e.target === historyModal) historyModal.classList.remove('show');
+    });
+    clearHistoryBtn.addEventListener('click', () => {
+      historyItems = [];
+      try { localStorage.removeItem(STORAGE_HISTORY_KEY); } catch {}
+      updateHistoryDot();
+      renderHistoryList();
+    });
+
+    // Settings Modal events
+    settingsBtn.addEventListener('click', () => {
+      apiUrlInput.value = apiBaseUrl;
+      connStatus.textContent = '';
+      settingsModal.classList.add('show');
+    });
+    closeSettingsBtn.addEventListener('click', () => settingsModal.classList.remove('show'));
+    settingsModal.addEventListener('click', (e) => {
+      if (e.target === settingsModal) settingsModal.classList.remove('show');
+    });
+    resetUrlBtn.addEventListener('click', () => {
+      apiUrlInput.value = DEFAULT_API_URL;
+      connStatus.style.color = '#34d399';
+      connStatus.textContent = 'Đã khôi phục địa chỉ Hugging Face Space mặc định.';
+    });
+    testConnBtn.addEventListener('click', async () => {
+      const candidate = apiUrlInput.value.trim().replace(/\/+$/, '');
+      if (!candidate) {
+        connStatus.style.color = '#fb7185';
+        connStatus.textContent = 'Vui lòng nhập URL máy chủ.';
+        return;
+      }
+      connStatus.style.color = '#22d3ee';
+      connStatus.textContent = 'Đang kiểm tra kết nối...';
+      const t0 = performance.now();
+      try {
+        const res = await fetch(`${candidate}/gradio_api/info`);
+        const ms = Math.round(performance.now() - t0);
+        if (res.ok || res.status === 404) {
+          connStatus.style.color = '#34d399';
+          connStatus.textContent = `Kết nối thành công (${ms} ms).`;
+        } else {
+          connStatus.style.color = '#fb7185';
+          connStatus.textContent = `Máy chủ trả về mã HTTP ${res.status}.`;
+        }
+      } catch (err) {
+        connStatus.style.color = '#fb7185';
+        connStatus.textContent = `Không kết nối được: ${err?.message || 'Lỗi mạng'}`;
+      }
+    });
+    saveSettingsBtn.addEventListener('click', () => {
+      const candidate = apiUrlInput.value.trim().replace(/\/+$/, '');
+      if (candidate) {
+        apiBaseUrl = candidate;
+        try { localStorage.setItem(STORAGE_URL_KEY, apiBaseUrl); } catch {}
+        wakeUpServer();
+      }
+      settingsModal.classList.remove('show');
+    });
+  </script>
+</body>
+</html>

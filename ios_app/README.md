@@ -13,7 +13,12 @@
 
 ## Cách cài lên iPhone cá nhân HOÀN TOÀN MIỄN PHÍ (0 đồng)
 
-### Cách 1: Không cần cài Xcode — Dùng file `.ipa` từ GitHub Actions + Sideloadly (nhanh nhất, ~2 phút)
+### Cách 1: KHÔNG CẦN CÁP USB, không cần Xcode, không hết hạn sau 7 ngày (Khuyên dùng!)
+1. Trên iPhone, mở **Safari** và truy cập: **https://kassari65.github.io/hl-voice-detector-apk/**
+2. Bấm nút **Chia sẻ (⬆)** ở cạnh dưới màn hình Safari → chọn **Thêm vào Màn hình chính (Add to Home Screen)** → bấm **Thêm**.
+3. Biểu tượng **HL Voice** sẽ xuất hiện ngoài màn hình chính iPhone, mở lên chạy toàn màn hình ẩn thanh Safari, ghi âm trực tiếp **WAV 16 kHz Mono** và kết nối thẳng tới mô hình AI v3.
+
+### Cách 2: Cài file native `.ipa` bằng Sideloadly (khi có cáp USB, ~2 phút)
 1. Vào tab **Actions** trên GitHub repo → chọn workflow **Build iOS IPA** mới nhất (màu xanh) → tải artifact **`HL-Voice-Detector-IPA`** và giải nén ra file `HL-Voice-Detector.ipa`.
 2. Tải miễn phí **Sideloadly** cho macOS tại https://sideloadly.io và mở lên.
 3. Cắm iPhone vào máy Mac bằng cáp USB (bấm **Tin cậy / Trust** trên iPhone).
@@ -22,7 +27,7 @@
    *(Nếu iPhone chạy iOS 16+, bật thêm **Cài đặt → Quyền riêng tư & Bảo mật → Chế độ nhà phát triển / Developer Mode** rồi khởi động lại máy).*
 6. Mở **HL Voice Detector** và sử dụng! *(Với Apple ID miễn phí, sau 7 ngày chỉ cần bấm Start lại trong Sideloadly để gia hạn).*
 
-### Cách 2: Mở trực tiếp bằng Xcode trên máy Mac
+### Cách 3: Mở trực tiếp bằng Xcode trên máy Mac
 1. Cài **Xcode** miễn phí từ Mac App Store.
 2. Mở file `ios_app/HLVoiceDetector.xcodeproj`.
 3. Chọn target **HLVoiceDetector** → tab **Signing & Capabilities** → chọn **Team** là Apple ID cá nhân (Personal Team). *(Nếu trùng Bundle ID, đổi `com.hlforensics.voicedetector` thành `com.<tên-của-bạn>.voicedetector`)*.
