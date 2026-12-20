@@ -25,27 +25,29 @@ final class DetectorViewModel: ObservableObject {
     private var isBusy: Bool = false
 
     init(
-        historyStore: HistoryStore = HistoryStore(),
-        recorder: AudioRecorderService = AudioRecorderService(),
+        historyStore: HistoryStore? = nil,
+        recorder: AudioRecorderService? = nil,
         api: VoiceDetectorAPI = VoiceDetectorAPI()
     ) {
-        self.historyStore = historyStore
-        self.recorder = recorder
+        let resolvedHistory = historyStore ?? HistoryStore()
+        let resolvedRecorder = recorder ?? AudioRecorderService()
+        self.historyStore = resolvedHistory
+        self.recorder = resolvedRecorder
         self.api = api
 
-        recorder.$isRecording
+        resolvedRecorder.$isRecording
             .receive(on: RunLoop.main)
             .assign(to: &$isRecording)
 
-        recorder.$audioLevel
+        resolvedRecorder.$audioLevel
             .receive(on: RunLoop.main)
             .assign(to: &$audioLevel)
 
-        recorder.$durationSeconds
+        resolvedRecorder.$durationSeconds
             .receive(on: RunLoop.main)
             .assign(to: &$recordingDuration)
 
-        historyStore.objectWillChange
+        resolvedHistory.objectWillChange
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
